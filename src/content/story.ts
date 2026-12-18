@@ -27,7 +27,7 @@ const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const inWords = (n: number) => WORDS[n] ?? n.toLocaleString("en-US");
 
 export const intro =
-  "I'm a full-stack developer in Salatiga, Central Java, and lately I build AI apps. Scroll, and this page answers the question the way a RAG app would.";
+  "I'm the only developer at an education centre in Salatiga with 1,000+ students, and I built its Next.js LMS. Lately I build AI apps, and this page works like one.";
 
 export const steps = {
   tokens: `First the tokenizer of ${retrieval.model} cuts the question into ${retrieval.tokens.length} tokens. Neither of my names is in its vocabulary, so each one comes out in two pieces.`,
