@@ -71,7 +71,7 @@ export const queryCopy = {
 export const toolsCopy = {
   eyebrow: "tools",
   title: "What I work with",
-  lead: "Client work runs on the web stack. My recent projects add the AI tools.",
+  lead: "At work I build on the web stack. My recent projects add the AI tools.",
 } as const;
 
 /** From src/components/pipeline.tsx. */
@@ -112,7 +112,7 @@ export const alsoCopy = {
   /** Screen-reader ending for any other link, like project-clipper's page. */
   projectPage: ", project page",
   demoLink: "Try it",
-  note: "Most of my client work lives in private repos, so it isn't listed here.",
+  note: "My code from work is in private repos, so it isn't listed here.",
 } as const;
 
 /**
