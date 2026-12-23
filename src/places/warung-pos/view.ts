@@ -193,8 +193,8 @@ export const view: ViewModule = {
         { to: null, side: "R" },
       ],
       () => [
-        { go: floor.till, to: A.till, side: "R", look: A.till, hold: 0.9 },
-        { go: null, to: null, side: "R", hold: 0.3 },
+        { go: floor.till, to: A.till, side: "L", look: A.till, hold: 0.9 },
+        { go: null, to: null, side: "L", hold: 0.3 },
       ],
       () => [{ to: null, hold: 1.8, look: () => V.add(pak.mouth(), [0, 0, 0.1]) }],
     ]);
@@ -205,6 +205,9 @@ export const view: ViewModule = {
     const born = new Map<number, V3>(),
       grown = new Map<number, number>();
     let queue: number[] = [],
+      due = false,
+      lit = false,
+      looked = true,
       slip: number | null = null,
       lift = 0,
       stickUp = 0;
@@ -215,27 +218,17 @@ export const view: ViewModule = {
         const p = peg(pegOf.get(id) ?? 7);
         return [p[0], clamp(p[1], sri.hand("R")[1] - 1.05, sri.hand("R")[1] + 1.05), p[2]];
       };
-    const next = () => {
+    const next = (first: Move[] = []) => {
       const id = queue[0],
-        pace = queue.length > 2 ? 3 : 1.9;
+        pace = queue.length > 2 ? 1.9 : 1.2;
       sri.do([
-        { go: floor.till, to: A.slot, side: "R", look: A.slot, pace, then: () => (slip = id) },
-        { go: null, to: V.mix(foot, head, 0.32), side: "R", look: head, pace, hold: 0.02, then: () => (lift = 1) },
-        {
-          to: A.lift,
-          side: "R",
-          look: () => spot(id),
-          pace,
-          hold: 0.55 / Math.sqrt(pace),
-        },
-        {
-          to: V.mix(foot, head, 0.32),
-          side: "R",
-          look: null,
-          pace,
-          then: () => (lift = 0),
-        },
-        { to: null, side: "R" },
+        ...first,
+        { go: floor.till, to: V.add(A.slot, [0, 0, 0.13]), side: "R", look: A.slot, pace, hold: 0.15, then: () => (slip = id) },
+        { go: floor.stick, to: V.mix(foot, head, 0.32), side: "R", look: head, pace, hold: 0.1, then: () => (lift = 1) },
+        { to: A.lift, side: "R", look: () => spot(id), pace, hold: 0.6 },
+        { to: V.mix(foot, head, 0.32), side: "R", look: head, pace, hold: 0.1, then: () => (lift = 0) },
+        // more of them? then straight back to the till
+        ...(queue.length > 1 ? [] : [{ go: null, to: null, side: "R" as const, look: null }]),
       ]);
     };
     let dark = false,
@@ -336,13 +329,34 @@ export const view: ViewModule = {
             if (c.reduced) hung.set(id, 1);
             else queue.push(id);
           }
-        if (s.rung > out && !c.reduced && on)
-          sri.do([
-            { to: A.till, go: floor.till, side: "R", look: A.till, pace: 2 },
-            { to: null, go: null, side: "R" },
-          ]);
+        // she steps over to the till and taps it in; with a receipt in her hand she finishes that first
+        if (s.rung > out && !c.reduced && slip == null && !lift) {
+          const tap: Move[] = [
+            { to: A.till, go: floor.till, side: "L", look: A.till, hold: 0.35 },
+            { to: null, ...(queue.length ? {} : { go: null }), side: "L", look: null },
+          ];
+          if (queue.length) next(tap);
+          else sri.do(tap);
+        }
         out = s.rung;
-        if (queue.length && sri.idle) next();
+        if (due && !lift) {
+          // she looks up at the tubes, feels for the lamp and lights it
+          due = false;
+          slip = null;
+          sri.do([
+            { to: null, side: "R", hold: 0.5, look: [-1.8, 6.5, 3] },
+            { go: floor.lamp, to: A.lamp, side: "R", look: A.lamp, hold: 0.8, then: () => (lit = true) },
+            // down past her side, not across her face
+            {
+              to: V.add(A.lamp, [0.1, Math.sign(A.lamp[1] - A.till[1]) * 0.22, -0.55]),
+              side: "R",
+              look: null,
+              hold: 0,
+              pace: 1.2,
+            },
+            { go: null, to: null, side: "R", look: null },
+          ]);
+        } else if (sri.idle && queue.length) next();
         stickUp += (lift - stickUp) * Math.min(1, dt * 9);
         // the stick: it leans by the shelf, or it is in her hand and points at the peg
         const R = sri.hand("R"),
@@ -385,8 +399,9 @@ export const view: ViewModule = {
               sw = c.reduced ? 0 : Math.sin(t * 1.7 + id) * 0.05 + Math.sin(k * 14) * (1 - k) * 0.6;
             paper([p[0], p[1], home[2] + (p[2] - home[2]) * (1 - k)], sw, !!trip?.ids.includes(id), true);
           } else if (id === slip) {
-            const at = stickUp > 0.5 ? tipAt : R;
-            paper(V.add(at, [0.02, 0, stickUp > 0.5 ? 0.02 : 0.06]), Math.sin(t * 9) * 0.12, false, false);
+            // from her fingers up along the stick
+            const at = V.mix(R, tipAt, ease(clamp(stickUp * 1.4 - 0.4)));
+            paper(V.add(at, [0.02, 0, 0.05]), Math.sin(t * 9) * 0.12, false, false);
             if (lift && stickUp > 0.97 && sri.there("R")) {
               born.set(id, tipAt);
               hung.set(id, 0.001);
@@ -469,19 +484,22 @@ export const view: ViewModule = {
         // the street's power runs the till and the counter on the pole, so both go out with it. What they knew is still there after.
         const p = c.power(),
           live = c.light();
-        till.self = 2.0 * live;
-        led.self = 1.7 * live;
+        // never quite 0: then a board takes the room's light, and the phone's coarser light map makes a dead screen look lit
+        till.self = Math.max(0.006, 2.0 * live);
+        led.self = Math.max(0.006, 1.7 * live);
         if (dark !== !p.on) {
           dark = !p.on;
-          // she looks up at the tubes, feels for the lamp and lights it
-          if (dark && !c.reduced && !queue.length)
-            sri.do([
-              { to: null, side: "R", hold: 0.35, look: [-4.5, 7.2, 2.9] },
-              { go: floor.lamp, to: A.lamp, side: "L", look: A.lamp, hold: 0.7, pace: 1.7 },
-              { go: null, to: null, side: "L" },
-            ]);
+          due = dark && !c.reduced;
+          lit = dark && c.reduced;
+          looked = false;
         }
-        B += ((p.on || p.since < 2.2 ? 0 : 1) - B) * Math.min(1, dt * 1.4);
+        // the old man notices in his own time, and so does she when it comes back
+        if (!looked && p.since > (dark ? 0.9 : 0.5)) {
+          looked = true;
+          pak.glance(dark ? A.lamp : [-4.5, 5.6, 2.9], dark ? 2.2 : 1.5, true);
+          if (!dark) setTimeout(() => sri.glance([-1.8, 6.5, 3], 1.3, true), 500);
+        }
+        B += ((lit || (dark && p.since > 9) ? 1 : 0) - B) * Math.min(1, dt * 1.4);
       },
       light(ch) {
         if (ch === "B")
@@ -496,7 +514,7 @@ export const view: ViewModule = {
           [1.6, 2.1, 1.7],
         ],
         [
-          [-3.2, 6.8, 2.7],
+          [-3.2, 6.6, 2.5],
           [0.9, 1.1, 0.9],
         ],
       ],

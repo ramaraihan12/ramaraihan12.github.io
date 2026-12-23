@@ -13,7 +13,7 @@ const GOLD: V3 = [0.8, 0.36, 0.035],
   DARK: V3 = [0.3, 0.11, 0.01],
   PAPER: V3 = [0.9, 0.86, 0.74],
   AMBER: V3 = [1, 0.55, 0.08],
-  RED: V3 = [1, 0.065, 0.036];
+  RED: V3 = [1, 0.05, 0.03];
 const LAYER = 0.052;
 
 export const view: ViewModule = {
@@ -484,7 +484,8 @@ export const view: ViewModule = {
           S.box(
             [p[0] + 0.03, p[1], p[2]],
             [0.07, 0.12, 0.13],
-            on ? (i ? [0.9, 0.045, 0.034] : col) : [0.22, 0.09, 0.05],
+            on ? col : [0.22, 0.09, 0.05],
+            // brighter than this, red turns orange
             on * (i ? 0.9 : 3),
           );
           if (on) {
@@ -577,9 +578,7 @@ export const view: ViewModule = {
           { id: "spend", p: book, r: 0.35 },
         ];
       },
-      draw(d) {
-        // the lamps set last may be another place's
-        d.room(lights());
+      draw() {
         coin.batch.draw();
       },
       dispose() {

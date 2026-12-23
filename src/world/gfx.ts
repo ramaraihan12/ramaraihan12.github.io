@@ -71,9 +71,33 @@ export class Reader {
     return n && Math.max(o[n - 1], v) < 65536 && o.every((x) => x < 65536) ? new Uint16Array(o) : o;
   }
 }
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** a file, asked for again a few times: a phone on the move drops requests all the time */
+export async function grab(url: string) {
+  for (let n = 0; ; n++)
+    try {
+      const r = await fetch(url);
+      if (r.ok) return r;
+      // it isn't there, and asking again won't help
+      if (r.status < 500 && r.status !== 429 && r.status !== 408) n = 9;
+      throw new Error(`${url} ${r.status}`);
+    } catch (e) {
+      if (n >= 3) throw e;
+      await pause(400 * 3 ** n);
+    }
+}
+let since = 0;
+/** how much building goes into one frame, in milliseconds */
+export const pace = { ms: 4 };
+/** Long jobs stop here now and then, so the picture keeps moving. */
+export async function breathe() {
+  if (performance.now() - since < pace.ms) return;
+  // a hidden tab gets no frames, but may finish what it was building
+  await (document.hidden ? pause(0) : Promise.race([new Promise((r) => requestAnimationFrame(r)), pause(120)]));
+  since = performance.now();
+}
 export async function geo(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(url);
+  const r = await grab(url);
   let b = new Uint8Array(await r.arrayBuffer());
   if (b[0] === 0x1f && b[1] === 0x8b)
     b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
@@ -134,6 +158,7 @@ export class Gfx {
       dyn: [H + src.dynV, H + src.dynF],
       rope: [H + src.ropeV, H + src.ropeF],
       sign: [H + src.signV, H + src.signF],
+      card: [H + src.cardV, H + src.cardF],
       rain: [H + src.rainV, H + src.rainF],
       spot: [H + src.spotV, H + src.spotF],
       pack: [post.v, post.pack],
@@ -202,9 +227,7 @@ export class Gfx {
   }
   /** half: at half the size, for what's too far away to tell */
   async image(url: string, half = false) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(url);
-    const b = await r.blob();
+    const b = await (await grab(url)).blob();
     const o: ImageBitmapOptions = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
     try {
       const im = await createImageBitmap(b, o);
@@ -221,14 +244,36 @@ export class Gfx {
       return createImageBitmap(b);
     }
   }
-  /** four grey tiles in one picture become the four channels of one texture */
-  pack(im: ImageBitmap) {
+  /** a big picture, a strip per frame: all at once would hold up the street for 40 ms. Closes the picture. */
+  async strips(im: ImageBitmap, an = 0, mip = true) {
     const gl = this.gl,
-      s = this.tex(im, { mip: false }),
+      t = gl.createTexture()!,
+      { width: w, height: h } = im,
+      step = 256;
+    this.bind(0, t);
+    gl.texStorage2D(gl.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, gl.RGBA8, w, h);
+    for (let y = 0; y < h && !gl.isContextLost(); y += step) {
+      this.bind(0, t);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(step, h - y), gl.RGBA, gl.UNSIGNED_BYTE, im);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+      await breathe();
+    }
+    im.close();
+    this.bind(0, t);
+    if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    if (an && this.an) gl.texParameterf(gl.TEXTURE_2D, this.an.TEXTURE_MAX_ANISOTROPY_EXT, an);
+    return t;
+  }
+  /** four grey tiles in one picture become the four channels of one texture */
+  async pack(im: ImageBitmap) {
+    const gl = this.gl,
       w = im.width >> 1,
       h = im.height >> 1,
+      s = await this.strips(im, 0, false),
       t = gl.createTexture()!;
-    im.close();
     this.bind(0, t);
     gl.texStorage2D(gl.TEXTURE_2D, Math.min(5, Math.floor(Math.log2(Math.min(w, h))) + 1), gl.RGBA8, w, h);
     const fb = gl.createFramebuffer();
@@ -283,33 +328,37 @@ export class Gfx {
     if (div) gl.vertexAttribDivisor(l, div);
     return b;
   }
-  /** attributes: how many components each location has, and whether it is 16 bit */
-  /** `skip` is a box, in metres, whose triangles stay out: things that only suit a wide picture */
-  mesh(r: Reader, m: any, n: number, idx: number, at: [number, boolean][]): Mesh {
+  /** at: how many components each attribute has, and whether it is 16 bit */
+  async mesh(r: Reader, m: any, n: number, idx: number, at: [number, boolean][]): Promise<Mesh> {
     const gl = this.gl,
-      buf: WebGLBuffer[] = [];
-    let type = 0;
+      buf: WebGLBuffer[] = [],
+      got: { d: Uint8Array | Uint16Array; k: number; kk: number; w: boolean }[] = [];
+    for (const [k, w] of at) {
+      const a = r.get(n, k, w);
+      let d = a,
+        kk = k;
+      if (k === 3) {
+        // the graphics card wants steps of four
+        d = w ? new Uint16Array(n * 4) : new Uint8Array(n * 4);
+        for (let j = 0, i = 0; j < n * 4; j += 4) {
+          d[j] = a[i++];
+          d[j + 1] = a[i++];
+          d[j + 2] = a[i++];
+        }
+        kk = 4;
+      }
+      got.push({ d, k, kk, w });
+      await breathe();
+    }
+    const ix = r.index(idx),
+      type = ix instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
+    await breathe();
     const vao = this.vao(() => {
-      at.forEach(([k, w], i) => {
-        const a = r.get(n, k, w);
-        let d = a,
-          kk = k;
-        if (!w && k === 3) {
-          d = new Uint8Array(n * 4);
-          for (let j = 0; j < n; j++) d.set(a.subarray(j * 3, j * 3 + 3) as any, j * 4);
-          kk = 4;
-        }
-        if (w && k === 3) {
-          d = new Uint16Array(n * 4);
-          for (let j = 0; j < n; j++) d.set(a.subarray(j * 3, j * 3 + 3) as any, j * 4);
-          kk = 4;
-        }
+      got.forEach(({ d, k, kk, w }, i) => {
         buf.push(this.vbo(d));
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, k, w ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE, true, kk * (w ? 2 : 1), 0);
       });
-      const ix = r.index(idx);
-      type = ix instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
       buf.push(this.vbo(ix, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER));
     });
     return { vao, n: idx, type, lo: m.lo, hi: m.hi, buf };
@@ -355,15 +404,19 @@ export class Gfx {
     };
     return r;
   }
-  size(w: number, h: number, lv: Level) {
+  /** w x h is what the street is drawn at. The canvas keeps its own size, cw x ch, when only the quality changes:
+   * WebKit can lose the picture of a canvas that is resized while it's on screen. */
+  size(w: number, h: number, lv: Level, cw = w, ch = h) {
     w = Math.max(2, w | 0);
     h = Math.max(2, h | 0);
+    cw = Math.max(2, cw | 0);
+    ch = Math.max(2, ch | 0);
+    if (this.canvas.width !== cw) this.canvas.width = cw;
+    if (this.canvas.height !== ch) this.canvas.height = ch;
     if (w === this.W && h === this.H && this.RT && lv === this.lv) return;
     this.W = w;
     this.H = h;
     this.lv = lv;
-    this.canvas.width = w;
-    this.canvas.height = h;
     this.freeTargets();
     const n = 4;
     this.RT = {
@@ -458,7 +511,7 @@ export class Gfx {
     }
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.W, this.H);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     p = this.P.comp;
     gl.useProgram(p);
     this.bind(0, m.t);

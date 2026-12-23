@@ -74,9 +74,9 @@ export const view: ViewModule = {
         x.fillText("allow it once?", w / 2, h * 0.72);
       } else {
         x.fillStyle = "#ffb27a";
-        let q = 0.068;
-        do x.font = f(q, 800);
-        while (x.measureText(s.agent.task).width > w * 0.92 && (q *= 0.96));
+        // measured once: every new size of a font is slow the first time
+        x.font = f(0.068, 800);
+        x.font = f(0.068 * Math.min(1, (w * 0.92) / x.measureText(s.agent.task).width), 800);
         x.fillText(s.agent.task, w * 0.04, h * 0.26);
       }
       screen.paint(cv);

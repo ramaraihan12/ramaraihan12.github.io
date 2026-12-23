@@ -19,6 +19,8 @@ export class Passers {
   private lean = 0;
   private gone = 0;
   private went = 0;
+  /** nobody comes or goes while you look: the walker leaves the street, and is back in it, only out of the picture */
+  private away = 0;
   /** speed along the road */
   private f = SPEED;
   private sag = 0;
@@ -45,9 +47,19 @@ export class Passers {
   reset() {
     this.bikeY = 56;
     this.walkY = 15;
+    this.away = 0;
   }
-  /** lane: the x the bike should be in; hold: it slows to a crawl until it's there; walk: is the walker wanted */
-  step(dt: number, t: number, lane: number, hold: boolean, walk: boolean, camY: number) {
+  /** lane: the x the bike should be in; hold: it slows to a crawl until it's there; walk: is the walker wanted;
+   *  sees: is something about as big as a person, standing there, in the picture */
+  step(
+    dt: number,
+    t: number,
+    lane: number,
+    hold: boolean,
+    walk: boolean,
+    camY: number,
+    sees: (p: V3) => boolean = (p) => p[1] > camY,
+  ) {
     if (this.still) {
       this.bikeY = 1e9;
       this.walkY = 13;
@@ -76,8 +88,15 @@ export class Passers {
     const sp = 0.92 + 0.05 * Math.sin(t * 0.31);
     this.walkY -= dt * sp;
     this.went += dt * sp;
-    if (this.walkY < -45 || !walk) this.walkY = 15;
-    if (this.walkY > -16 && walk) {
+    if (this.away) {
+      this.away += dt;
+      const from = walk && this.away > 4 ? [15, 24, 34, 80].find((y) => y > camY - 20 && !sees([2.78, y, 1])) : undefined;
+      if (from !== undefined) {
+        this.walkY = from;
+        this.away = 0;
+      }
+    } else if ((!walk || this.walkY < -16) && !sees([2.78, this.walkY, 1])) this.away = 0.001;
+    if (!this.away) {
       const w = this.walker;
       this.seen += dt;
       if (this.seen > 14 && Math.abs(this.bikeY - this.walkY) < 9) {
@@ -175,9 +194,9 @@ export class Passers {
     }
   }
   /** what to draw, and what lights it */
-  draw(put: (T: Thing, wind: V3, bike: boolean) => void, borrow: (p: V3) => void, walk: boolean) {
+  draw(put: (T: Thing, wind: V3, bike: boolean) => void, borrow: (p: V3) => void) {
     const T = this.T;
-    if (this.walkY > -16 && walk) {
+    if (!this.away) {
       borrow([2.78, this.walkY, 1.3]);
       put(T.walker, [0, 0, 0], false);
       put(T.umbrella, [0, 0, 0], false);

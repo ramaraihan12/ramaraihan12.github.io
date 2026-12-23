@@ -89,13 +89,6 @@ def folds(a=0.004, f=40):
     return lambda P: a * np.sin(P[..., 0] * f + P[..., 2] * f * 0.45) * np.cos(P[..., 1] * f * 0.4)
 
 
-def cut(m, keep):
-    """the same mesh with only the triangles whose corners are all kept"""
-    o = sdf.M((m[0], m[1][keep[m[1]].all(1)], m[2]))
-    o.D, o.P = m.D, m.P
-    return o
-
-
 def head(kind, y=0.0, z=0.0, hi=False):
     """five heads; (0,y,z) is the base of the neck"""
     h, g = sdf.Body(), sdf.Body()
@@ -116,18 +109,13 @@ def head(kind, y=0.0, z=0.0, hi=False):
         g.ell((0, y - 0.006, z + 0.212), (0.080, 0.092, 0.088), "#8b8882", 0.01)
     else:
         g.ell(c, (0.082, 0.095, 0.094), "#1b1714", 0.01)
-    # everything but the hijab leaves the face free: pull the hair back off the brow
+    # the hijab opens round the face, and hair stays off the brow and out from under the chin
+    if kind == "hijab":
+        g.hole((0, y + 0.115, z + 0.178), (0.063, 0.112, 0.088))
+    elif kind != "peci":
+        g.hole((0, y + 0.110, z + 0.166), (0.080, 0.074, 0.100))
     q = 0.5 if hi else 0.2
     a, b = h.mesh(0.0062 if hi else 0.0095, int(3400 * q)), g.mesh(0.0062 if hi else 0.010, int(2200 * q))
-    if kind != "hijab":
-        V, F, C = b
-        keep = ~((V[:, 1] > y + 0.058) & (V[:, 2] < z + 0.255) & (V[:, 2] > z - 0.2) & (kind != "peci"))
-        b = cut(b, keep)
-    else:
-        V, F, C = b
-        e = (V[:, 0] / 0.058) ** 2 + ((V[:, 2] - (z + 0.178)) / 0.082) ** 2
-        keep = ~((V[:, 1] > y + 0.02) & (e < 1))
-        b = cut(b, keep)
     return a, b
 
 

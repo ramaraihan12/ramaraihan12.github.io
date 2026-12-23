@@ -34,6 +34,51 @@ RX = 3.6
 RY0, RY1 = -18.0, layout.END + 9
 
 
+def settle(F, x, head=None):
+    """a body is several closed meshes pushed into each other: face into hijab, wrist into sleeve. What lies inside gets no light at
+    all, and that black would bleed out along the edge, so it takes the light of its nearest neighbours in the open.
+    Then the noise of baking per corner is evened out. x is light per vertex, one column per lamp group.
+    head says how much each vertex is the head's: with one lamp behind them a face would be a dark spot, so its dark side is filled in."""
+    x = x.reshape(len(x), -1).copy()
+    E = np.unique(np.sort(np.r_[F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1), axis=0)
+    a, b = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
+
+    def near(v, w):
+        s, n = np.zeros_like(v), np.zeros(len(v))
+        np.add.at(s, a, v[b] * w[b, None])
+        np.add.at(n, a, w[b])
+        return s / np.maximum(n, 1e-9)[:, None], n > 0
+
+    t = x.sum(1)
+    ok = t > 0.012 * np.percentile(t, 90)
+    for _ in range(40):
+        if ok.all():
+            break
+        m, has = near(x, ok.astype(float))
+        new = ~ok & has
+        x[new] = m[new]
+        if not new.any():
+            break
+        ok |= new
+    for _ in range(3):
+        x = 0.45 * x + 0.55 * near(x, np.ones(len(x)))[0]
+    if head is not None and (head > 0.5).sum() > 50:
+        for _ in range(12):  # from the shirt to the chin without a seam
+            head = 0.4 * head + 0.6 * near(head[:, None], np.ones(len(x)))[0][:, 0]
+        top = np.maximum(np.percentile(x[head > 0.5], 85, axis=0), 0.9 * np.percentile(x[head < 0.5], 75, axis=0))
+        x += head[:, None] * (np.maximum(x, 0.55 * top + 0.45 * x) - x)
+    return x
+
+
+def headof(p):
+    """the vertices that go with the head bone, for somebody with a rig"""
+    q = p.get("part")
+    if not q or not q.get("rig") or q["rig"].get("tail"):
+        return None
+    J = q["J"].astype(float)
+    return ((J[:, 0] == 2) * J[:, 2] + (J[:, 1] == 2) * (255 - J[:, 2])) / 255
+
+
 def fill(K, i):
     kit.seed(100 + i)
     s, y = layout.plot(i)
@@ -197,9 +242,14 @@ def run(name):
         if l and ya - 26 < y < yb + 26:
             LG["grid"].append(lightobj(dict(kind="SPOT", p=(x + (1.42 if x < 0 else -1.42), y, 5.8), w=230, r=0.1)))
     if name == "edges":  # the pavement belongs to nobody, so it takes the street light of every house and the name's
-        for q in ["gate"] + [
-            layout.STOPS[i] if os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else f"fill:{i}" for i in range(18)
-        ] + ["ronda"]:
+        for q in (
+            ["gate"]
+            + [
+                layout.STOPS[i] if os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else f"fill:{i}"
+                for i in range(18)
+            ]
+            + ["ronda"]
+        ):
             k2 = make(q)[0]
             LG["grid"] += [lightobj(l) for l in k2.LIGHTS if l["ch"] == "grid"]
             if q == "gate":
@@ -259,6 +309,10 @@ def run(name):
                 np.add.at(n, oli, 1)
                 vl[:, i] = s / np.maximum(n, 1)
             log("baked", g)
+        for p in K.VC:
+            if "tri" in p and len(p["tri"][0]) > 300:
+                q = slice(p["at"], p["at"] + len(p["tri"][0]))
+                vl[q] = settle(np.asarray(p["tri"][1])[:, :3], vl[q], headof(p))
         np.savez_compressed(f"{RAW}/{fn}.npz", *[r.astype("f2") for r in res])
         lsc = grey(res + [None] * (4 - len(res)), f"{OUT}/{fn}.light", 66)
         vs = [max(1e-3, float(np.percentile(vl[:, k], 99.5))) if len(ov) else 1.0 for k in range(4)]
@@ -321,9 +375,14 @@ def roadall():
     V = []
     F = []
     b = 0
-    for n in ["gate"] + [
-        "fill:%d" % i if not os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else layout.STOPS[i] for i in range(18)
-    ] + ["ronda"]:
+    for n in (
+        ["gate"]
+        + [
+            "fill:%d" % i if not os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else layout.STOPS[i]
+            for i in range(18)
+        ]
+        + ["ronda"]
+    ):
         K, *_ = make(n)
         for P in (K.P, K.VC):
             for p in P:
@@ -441,7 +500,8 @@ def shade(K, org, sc, bg):
         a, n = np.zeros(len(v[s])), np.zeros(len(v[s]))
         np.add.at(a, li, x.reshape(-1, 4)[:, :3].mean(1))
         np.add.at(n, li, 1)
-        out[s] = np.clip(a / np.maximum(n, 1) / 0.9, 0.04, 1)
+        a /= np.maximum(n, 1) * 0.9
+        out[s] = np.clip(settle(F, a, headof(p))[:, 0] if len(a) > 300 else a, 0.04, 1)
         o.hide_render = True
     return out
 

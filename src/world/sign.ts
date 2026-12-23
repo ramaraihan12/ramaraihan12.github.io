@@ -28,13 +28,14 @@ export function paintSign(s: SignSpec, aspect: number, px: number) {
     x.lineWidth = H * 0.022;
     x.strokeRect(m * 0.7, m * 0.7, W - m * 1.4, H - m * 1.4);
   }
-  const fit = (t: string, w: number, size: number, weight: number) => {
-    do {
-      x.font = `${weight} ${size}px ${signFont()}`;
-      size *= 0.97;
-    } while (x.measureText(t).width > w);
-    return size / 0.97;
-  };
+  const face = signFont(),
+    // a letter's width grows with its size, so one look at it is enough. (Measuring is slow the first time at every size.)
+    fit = (t: string, w: number, size: number, weight: number) => {
+      x.font = `${weight} 100px ${face}`;
+      const z = Math.min(size, (w / x.measureText(t).width) * 100);
+      x.font = `${weight} ${z}px ${face}`;
+      return z;
+    };
   x.textAlign = "center";
   x.textBaseline = "alphabetic";
   const two = !!s.line,

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-expressions -- the baked files describe themselves in JSON, and GL is called in long rows */
 import type { World, WorldOptions } from "@/lib/world-api";
-import { Batch, Board, boxGeo, geo, Gfx, Ropes, Sprites, tubeGeo, type Frame, type Level, type Mesh } from "./gfx";
+import { Cards } from "./cards";
+import { Batch, Board, boxGeo, breathe, geo, Gfx, pace, Ropes, Sprites, tubeGeo, type Frame, type Level, type Mesh } from "./gfx";
 import { clamp, ease, mix, V, type V3 } from "./math";
 import { END, plot, PLOT, poles, PROJECTS, STOPS } from "./layout";
 import { paintSign, signFont } from "./sign";
@@ -22,8 +23,12 @@ type Chunk = {
   meta: any;
   boards: Board[];
   parts: { part: Part; mesh: Mesh }[];
-  /** its textures came in at half size, because it was far away */
+  /** its textures came in small, because nobody was near */
   half?: boolean;
+  /** the real place is up. Until then its card stands there. */
+  up?: boolean;
+  /** its card is taking over again, and then it goes */
+  leaving?: boolean;
   /** near enough to have moved this frame */
   awake?: boolean;
   /** something happened here that people would look at */
@@ -104,6 +109,7 @@ export function createWorld(o: WorldOptions): World {
   let chunks: Chunk[] = [],
     road: any,
     far: any,
+    cards: Cards | null = null,
     actors: Passers | null = null,
     boxes: Batch,
     tubes: Batch,
@@ -123,30 +129,36 @@ export function createWorld(o: WorldOptions): World {
     wait: (() => void)[] = [];
 
   // ------------------------------------------------------------------ loading, in the order you walk
-  const url = (n: string, ext: string) =>
-    `${o.assets}${n}.${ext}${small && ext !== "geo" ? "-s" : ""}${ext === "geo" ? "" : ".webp"}`;
+  const url = (n: string, ext: string, low = small) => `${o.assets}${n}.${ext}${ext === "geo" ? "" : low ? "-s.webp" : ".webp"}`;
   /** people and movable things: each has a mesh of its own, in the order the bake wrote them */
-  const things = (r: any, still: boolean) =>
-    ((r.meta.parts ?? []) as any[]).map((m) => ({
-      part: m.rig ? new Person(m, still) : new Part(m),
-      mesh: G.mesh(r, m, m.v[0], m.v[1], [
-        [3, true],
-        [2, false],
-        [4, false],
-        [3, false],
-        [4, false],
-        [3, false],
-      ]),
-    }));
+  const things = async (r: any, still: boolean) => {
+    const out: { part: Part; mesh: Mesh }[] = [];
+    for (const m of (r.meta.parts ?? []) as any[])
+      out.push({
+        part: m.rig ? new Person(m, still) : new Part(m),
+        mesh: await G.mesh(r, m, m.v[0], m.v[1], [
+          [3, true],
+          [2, false],
+          [4, false],
+          [3, false],
+          [4, false],
+          [3, false],
+        ]),
+      });
+    return out;
+  };
   async function chunk(name: string, at = -1, half = false): Promise<Chunk | null> {
+    if (at >= 0 && at < PROJECTS.length) o.sim(name);
     const my = gen,
+      low = small || half,
+      gone = () => dead || my !== gen,
       [r, li, al, rd] = await Promise.all([
         geo(url(name, "geo")),
-        G.image(url(name, "light"), half),
-        G.image(url(name, "albedo"), half),
+        G.image(url(name, "light", low)),
+        G.image(url(name, "albedo", low)),
         name === "gate" || name === "edges" || name.startsWith("fill") ? null : G.image(url(name, "road")),
       ]);
-    if (dead || my !== gen) return null;
+    if (gone()) return null;
     const m = r.meta,
       c: Chunk = {
         name,
@@ -156,31 +168,38 @@ export function createWorld(o: WorldOptions): World {
         parts: [],
         plot: at,
         half,
+        up: at < 0,
         ls: new Float32Array(12),
         vs: new Float32Array(12),
       };
+    // built in small steps, a few milliseconds of each frame
     if (m.a)
-      c.a = G.mesh(r, m, m.a[0], m.a[1], [
+      c.a = await G.mesh(r, m, m.a[0], m.a[1], [
         [3, true],
         [2, false],
         [4, false],
         [2, true],
       ]);
+    if (gone()) return null;
     if (m.v)
-      c.v = G.mesh(r, m, m.v[0], m.v[1], [
+      c.v = await G.mesh(r, m, m.v[0], m.v[1], [
         [3, true],
         [2, false],
         [4, false],
         [3, false],
         [4, false],
       ]);
-    c.parts = things(r, o.reduced);
-    skin(c, li, al);
-    if (rd) {
+    if (gone()) return null;
+    c.parts = await things(r, o.reduced);
+    if (gone()) return null;
+    await skin(c, li, al);
+    if (rd && !gone()) {
       c.road = G.tex(rd, { mip: false });
       rd.close();
     }
     for (const s of m.signs) {
+      await breathe();
+      if (gone()) return null;
       const b = new Board(G, s.p, s.u);
       const w = V.len(V.sub(s.p[1], s.p[0])),
         h = V.len(V.sub(s.p[3], s.p[0]));
@@ -189,7 +208,8 @@ export function createWorld(o: WorldOptions): World {
     }
     if (at >= 0 && views[name] && !c.mod) {
       c.mod = await views[name]();
-      if (dead || my !== gen) return null;
+      await breathe();
+      if (gone()) return null;
       const p = plot(at);
       const ctx: Ctx = {
         g: G,
@@ -219,6 +239,8 @@ export function createWorld(o: WorldOptions): World {
         },
       };
       c.view = c.mod.create(ctx);
+      await breathe();
+      if (gone()) return null;
     }
     const T = m.tubes.map((u: any) => {
       const d = V.sub(u.b, u.a),
@@ -228,16 +250,22 @@ export function createWorld(o: WorldOptions): World {
       return { c, a: u.a, d, x: V.mul(x, u.r), y: V.mul(y, u.r), k: u.k, neon: u.neon, ch: u.ch };
     });
     tubeList.push(...T);
-    if (at >= 0 && at < PROJECTS.length) wire(at, c);
+    if (at >= 0 && at < PROJECTS.length) wire(at, [...(m.signs as { p: V3[] }[]).map((q) => q.p), m.anchors?.sign ?? []]);
     chunks.push(c);
     chunks.sort((a, b) => a.y[0] - b.y[0]);
     return c;
   }
-  function skin(c: Chunk, li: ImageBitmap, al: ImageBitmap) {
-    [c.light, c.alb].forEach((x) => x && G.gl.deleteTexture(x));
-    c.light = G.pack(li);
-    c.alb = G.tex(al, { an: small ? 2 : 4 });
-    al.close();
+  async function skin(c: Chunk, li: ImageBitmap, al: ImageBitmap) {
+    const my = gen,
+      was = [c.light, c.alb];
+    await breathe();
+    if (dead || my !== gen) return;
+    const light = await G.pack(li),
+      alb = await G.strips(al, small ? 2 : 4);
+    if (dead || my !== gen) return;
+    [c.light, c.alb] = [light, alb];
+    was.forEach((x) => x && G.gl.deleteTexture(x));
+    await breathe();
   }
   /** you're getting close: the full size */
   async function sharpen(c: Chunk) {
@@ -246,7 +274,9 @@ export function createWorld(o: WorldOptions): World {
     try {
       const [li, al] = await Promise.all([G.image(url(c.name, "light")), G.image(url(c.name, "albedo"))]);
       if (dead || my !== gen || !chunks.includes(c)) return;
-      skin(c, li, al);
+      await skin(c, li, al);
+      // let go of in the meantime
+      if (!chunks.includes(c)) [c.light, c.alb].forEach((x) => x && G.gl.deleteTexture(x));
     } catch {
       c.half = true;
     }
@@ -262,6 +292,7 @@ export function createWorld(o: WorldOptions): World {
     c.boards.forEach((b) => b.free());
     tubeList = tubeList.filter((x) => x.c !== c);
     chunks = chunks.filter((x) => x !== c);
+    if (c.plot >= 0) cards?.put(c.plot, true, true);
   }
   const nameOf = (i: number) => (views[PLOTS[i]] ? PLOTS[i] : `fill-${i}`),
     loading = new Set<number>(),
@@ -272,9 +303,14 @@ export function createWorld(o: WorldOptions): World {
     tubeList = [];
     loading.clear();
     wired.clear();
+    cards = null;
     G = new Gfx(o.canvas);
+    // someone who comes in further up the street starts there
+    if (target >= 1) pos = shownStop = Math.round(target);
     let n = 0;
-    const TOTAL = 11,
+    // On a phone the first picture is the gate and the cards: the places come with the first touch.
+    const first = pos ? ahead().slice(0, 2) : small ? [] : [0, 1],
+      TOTAL = 10 + first.length,
       step = <T>(v: T) => {
         if (my === gen) emit("progress", { value: Math.min(1, ++n / TOTAL) });
         return v;
@@ -292,7 +328,7 @@ export function createWorld(o: WorldOptions): World {
       G.ready().then(step),
       img(`sky${sfx}.webp`),
       img(`glow${sfx}.webp`),
-      img("ground.webp"),
+      img(`ground${sfx}.webp`),
       img(`road.light${sfx}.webp`),
       fetch(o.assets + "road.json").then((r) => r.json()),
       font,
@@ -301,7 +337,7 @@ export function createWorld(o: WorldOptions): World {
     G.T.sky = G.tex(sky, { wrap: gl.MIRRORED_REPEAT });
     G.T.glow = G.tex(glow, { wrap: gl.MIRRORED_REPEAT });
     G.T.ground = G.tex(ground, { wrap: gl.REPEAT, an: small ? 2 : 8 });
-    road = { ...rj, t: G.pack(rl) };
+    road = { ...rj, t: await G.pack(rl) };
     rainVao = G.vao(() => {
       G.at(0, 4, new Float32Array((small ? 380 : 1000) * 4).map(Math.random), false, 1);
     });
@@ -311,28 +347,30 @@ export function createWorld(o: WorldOptions): World {
       chunk("edges").then(step),
       farTown().then(step),
       people(my).then(step),
-      chunk(nameOf(0), 0).then(step),
-      chunk(nameOf(1), 1).then(step),
+      street(my).then(step),
+      ...first.map((i) => chunk(nameOf(i), i, !small && !pos).then(step)),
     ]);
     if (dead || my !== gen) return;
     strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 0, was: false }));
-    loading.add(0).add(1);
+    first.forEach((i) => loading.add(i));
+    turnUp(true);
     resize();
     start();
     wait.push(() => {
       if (strike > 1e8) strike = t + 0.55;
       emit("ready", {});
-      emit("stage", { loaded: [nameOf(0), nameOf(1)] });
+      emit("stage", { loaded: first.map(nameOf) });
       rest(my);
     });
   }
   /** the walker and the rider: in the first picture, so nobody pops up in the street */
   function people(my: number) {
     return geo(o.assets + "actors.geo")
-      .then((r) => {
-        if (my !== gen || dead) return;
+      .then(async (r) => {
         const T: Things = {};
-        for (const x of things(r, o.reduced)) T[x.part.name] = x;
+        if (my !== gen || dead) return;
+        for (const x of await things(r, o.reduced)) T[x.part.name] = x;
+        if (my !== gen || dead) return;
         // one wheel, drawn twice
         T.wheelF = { part: new Part(null), mesh: T.wheel.mesh };
         T.wheelB = { part: new Part(null), mesh: T.wheel.mesh };
@@ -340,43 +378,92 @@ export function createWorld(o: WorldOptions): World {
       })
       .catch(() => {});
   }
-  /** the street around you, nearest first. What's far away is let go of. */
-  async function rest(my: number) {
-    while (!dead && my === gen) {
-      const y = camY(pos),
-        want = PLOTS.map((_, i) => i)
-          .filter((i) => {
-            const d = plot(i).y - y;
-            return d > -13 && d < (small ? 36 : 78);
-          })
-          .sort((a, b) => Math.abs(plot(a).y - y) - Math.abs(plot(b).y - y))
-          .filter((i) => !loading.has(i));
-      for (const c of [...chunks])
-        if (c.plot >= 0 && (c.y[0] - y > (small ? 46 : 90) || c.y[1] - y < -14)) {
-          freeChunk(c);
-          loading.delete(c.plot);
-        }
-      // the camera never looks back, so a place sharpens as you walk up to it and goes once you're past
-      const blurry = chunks.find((c) => c.half && c.y[0] - y < 20);
-      if (blurry) await sharpen(blurry);
-      if (!want.length) {
-        await new Promise((r) => setTimeout(r, 150));
-        continue;
+  /** the rest of the street, as pictures of itself, and every house's line to the poles */
+  async function street(my: number) {
+    const got = await Promise.all([geo(o.assets + "street.geo"), G.image(`${o.assets}street${small ? "-s" : ""}.webp`)]).catch(() => null);
+    // without them the street is just emptier further on
+    if (!got || my !== gen || dead) return;
+    const [r, im] = got;
+    cards = new Cards(G, r, G.tex(im, { an: 2 }));
+    im.close();
+    r.meta.places.forEach((m: any, i: number) => i < PROJECTS.length && wire(i, m.signs));
+  }
+  /** Nobody pays for places they don't walk to: at the gate the street stays as it is until somebody moves. */
+  let stirred = false;
+  /** how far on places are built, and how far back the ones you've passed are kept (metres, from the end of the plot):
+   *  walking up the street, and walking back */
+  const REACH = small
+      ? { on: [22, 2], back: [15, 9] }
+      : { on: [32, 5], back: [27, 11] },
+    /** and how much further than that before one is let go of, so nothing comes and goes on a step back */
+    SLACK = small ? 1 : 3.5,
+    /** never more places than this at once, whatever the hurry: a phone's memory */
+    MOST = small ? 9 : 12,
+    /** as far as the smaller things in a place reach: from here on it's the real one */
+    REAL = small ? 19 : 23;
+  let way: "on" | "back" = "on",
+    /** the furthest you got this way */
+    turned = 0;
+  for (const e of ["pointerdown", "touchstart", "wheel", "keydown", "scroll"])
+    listen(window, e, () => (stirred = true), { passive: true, once: true });
+  const within = (i: number, y: number, more = 0) =>
+    plot(i).y - y < REACH[way][0] + more && plot(i).y + PLOT - y > -REACH[way][1] - more;
+  /** the plots around you, nearest first */
+  function ahead() {
+    const y = camY(pos);
+    return PLOTS.map((_, i) => i)
+      .filter((i) => within(i, y))
+      .sort((a, b) => Math.abs(plot(a).y - y) - Math.abs(plot(b).y - y));
+  }
+  /** What's far away is let go of. Otherwise the card goes when the real place is there and close enough to tell. */
+  function turnUp(now = false) {
+    const y = camY(pos),
+      on = way === "on";
+    turned = on ? Math.max(turned, pos) : Math.min(turned, pos);
+    if (Math.abs(pos - turned) > 0.3) {
+      way = on ? "back" : "on";
+      turned = pos;
+    }
+    for (const c of [...chunks]) {
+      if (c.plot < 0) continue;
+      const stays = within(c.plot, y, SLACK);
+      // in front of you its card comes back first
+      if (!stays && (!cards || !c.up || fade < 0.2 || c.y[1] < y || cards.k[c.plot] >= 1)) {
+        freeChunk(c);
+        loading.delete(c.plot);
+      } else if (stays === !!c.leaving) {
+        c.leaving = !stays;
+        if (c.up) cards?.put(c.plot, !stays);
       }
-      const two = want.slice(0, 2);
-      two.forEach((i) => loading.add(i));
-      await Promise.all(
-        two.map((i) =>
-          chunk(nameOf(i), i, plot(i).y - y > 24)
-            .then((c) => c && emit("stage", { loaded: [c.name] }))
-            // a file that didn't arrive is asked for again, a little later each time
-            .catch(() => {
-              missed.set(i, (missed.get(i) ?? 0) + 1);
-              setTimeout(() => loading.delete(i), Math.min(20000, 900 * 2 ** missed.get(i)!));
-            }),
-        ),
-      );
-      await new Promise((r) => setTimeout(r, 30));
+    }
+    for (const c of chunks)
+      if (!c.up && c.y[0] - y < (cards ? REAL : 99)) {
+        c.up = true;
+        cards?.put(c.plot, false, now || fade < 0.2 || c.y[0] < y - 2);
+      }
+    // more of each frame goes to building when you're nearly there, or already waiting
+    pace.ms = fade < 0.2 ? 14 : PLOTS.some((_, i) => Math.abs(plot(i).y - y) < 9 && !chunks.some((c) => c.plot === i)) ? 9 : 4;
+  }
+  /** the street around you, nearest first: a few at a time, so one is on its way while another is being built */
+  async function rest(my: number) {
+    let busy = 0;
+    while (!dead && my === gen) {
+      const want = stirred || pos > 0 || target > 0 ? ahead().filter((i) => !loading.has(i)) : [];
+      const blurry = chunks.find((c) => c.half && stirred);
+      if (blurry && !want.length && !busy) await sharpen(blurry);
+      for (const i of want.slice(0, Math.max(0, Math.min(3 - busy, MOST - loading.size)))) {
+        busy++;
+        loading.add(i);
+        chunk(nameOf(i), i)
+          .then((c) => c && emit("stage", { loaded: [c.name] }))
+          // a file that didn't arrive is asked for again, a little later each time
+          .catch(() => {
+            missed.set(i, (missed.get(i) ?? 0) + 1);
+            setTimeout(() => loading.delete(i), Math.min(20000, 900 * 2 ** missed.get(i)!));
+          })
+          .finally(() => busy--);
+      }
+      await new Promise((r) => setTimeout(r, want.length ? 30 : 100));
     }
   }
   async function farTown() {
@@ -471,19 +558,15 @@ export function createWorld(o: WorldOptions): World {
   }
   /** Each house's own line, from the nearest pole. It comes down onto the back of the house's sign, so it never crosses a name. */
   const wired = new Set<number>();
-  function wire(i: number, c: Chunk) {
+  function wire(i: number, signs: V3[][]) {
     if (wired.has(i)) return;
     wired.add(i);
     const P = poles(),
       p = plot(i),
       // the name is the biggest thing painted up there
       area = (q: V3[]) => (Math.min(...q.map((v) => v[2])) > 1.7 ? V.len(V.sub(q[1], q[0])) * V.len(V.sub(q[3], q[0])) : 0),
-      // (a place that hangs its own sign says where it is)
-      sign = [
-        ...(c.meta.signs as { p: V3[] }[]).map((s) => s.p),
-        ...[(c.meta.anchors?.sign ?? []) as V3[]].filter((q) => q.length === 4),
-      ]
-        .filter(area)
+      sign = signs
+        .filter((q) => q.length === 4 && area(q))
         .sort((a, b) => area(b) - area(a))[0] as V3[] | undefined,
       ends: V3[] = [
         [p.side * 4.35, p.y + 3.4, 3.0],
@@ -706,13 +789,15 @@ export function createWorld(o: WorldOptions): World {
     live.reset();
     sprites.reset();
     const y = camY(pos);
+    turnUp();
+    cards?.step(o.reduced ? 1 : dt);
     for (const c of chunks)
-      if ((c.awake = c.y[1] > y - 8 && c.y[0] < y + 34)) {
+      if ((c.awake = !!c.up && c.y[1] > y - 8)) {
         crowd(c, dt);
         c.view?.step(dt, t);
       }
     for (const u of tubeList) {
-      if (u.a[1] > y + 60 || u.a[1] < y - 14) continue;
+      if (!u.c.up || u.a[1] > y + 60 || u.a[1] < y - 14) continue;
       const v = u.k != null ? strokes[u.k].v : u.c.view ? u.c.view.light(u.ch) : power ? 1 : 0;
       tubes.put(u.x, u.y, u.d, u.a, u.neon ? [0.1, 1, 0.42] : NAME, v * (u.neon ? 2.2 : u.k != null ? 1.75 : 2.3));
     }
@@ -751,19 +836,30 @@ export function createWorld(o: WorldOptions): World {
                 : clamp(eye[0] + Math.sign(eye[0]) * 0.95, -3.2, 3.2),
         away = Math.abs(pos - Math.round(pos));
       // you set off, still looking at a house: now and then he is just then riding down the street towards you
-      if (pos > 0.9 && away > 0.004 && away < 0.09 && Math.abs(target - pos) > 0.05 && t - met > 18 && (gap < 4 || gap > 40)) {
+      if (pos > 0.9 && away > 0.004 && away < 0.09 && Math.abs(target - pos) > 0.05 && t - met > 18 && (gap < 4 || gap > 40) && !sees([actors.bikeX, actors.bikeY, 1]) && !sees([lane, y + 31, 1])) {
         met = t;
         actors.bikeY = y + 31;
         actors.bikeX = lane;
       }
       const hold = pos > 0.12 && Math.abs(actors.bikeX - lane) > 0.25 && gap > 5 && gap < 13;
-      actors.step(dt, t, lane, hold, pos < 1.02, y);
+      actors.step(dt, t, lane, hold, pos < 1.02, y, sees);
       actors.lights(sprites, t, lastF?.cam ?? stopAt(0).s.eye, small);
       if (sound.on) {
         const d = Math.abs(actors.bikeY - y);
         sound.mix(nameLv * clamp(1 - pos), clamp(1 - d / 34) ** 2, (actors.bikeY - y) / Math.max(4, d));
       }
     }
+  }
+  /** could somebody standing there be in the picture? */
+  function sees(p: V3) {
+    const m = lastF?.vp;
+    if (!m) return true;
+    const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+    return (
+      w > 0 &&
+      Math.abs(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) < 1.25 * w &&
+      Math.abs(m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) < 1.6 * w
+    );
   }
   /** people live their own lives, and look up when something happens in front of them */
   function crowd(c: Chunk, dt: number) {
@@ -856,7 +952,7 @@ export function createWorld(o: WorldOptions): World {
     const near = [...chunks].sort(
         (a, b) => Math.abs((a.y[0] + a.y[1]) / 2 - cam[1] - 6) - Math.abs((b.y[0] + b.y[1]) / 2 - cam[1] - 6),
       ),
-      roads = near.filter((k) => k.road).slice(0, 2),
+      roads = near.filter((k) => k.up && k.road).slice(0, 2),
       em = new Float32Array(18);
     em.set(V.mul(GRID, 0.62), 3);
     for (const k of chunks) {
@@ -884,7 +980,7 @@ export function createWorld(o: WorldOptions): World {
       gl.disable(gl.BLEND);
       gl.enable(gl.CULL_FACE);
       gl.frontFace(mir ? gl.CW : gl.CCW);
-      const vis = near.filter((k) => (k.a || k.v) && seenBy(f, k.meta.lo, k.meta.hi) && (!mir || !cheap || k.y[0] - cam[1] < 40)),
+      const vis = near.filter((k) => k.up && (k.a || k.v) && seenBy(f, k.meta.lo, k.meta.hi) && (!mir || !cheap || k.y[0] - cam[1] < 40)),
         lit = (p: any, k: Chunk, s: Float32Array) => {
           gl.uniform3fv(p.u("uLo"), k.meta.lo);
           gl.uniform3fv(p.u("uHi"), k.meta.hi);
@@ -941,6 +1037,7 @@ export function createWorld(o: WorldOptions): World {
             gl.bindVertexArray(b.vao);
             gl.drawArrays(gl.TRIANGLES, 0, 6);
           }
+      cards?.draw(G.shade("card", f, mir));
       p = G.shade("dyn", f, mir);
       borrow(p, [cam[0], cam[1] + 5, 2]);
       boxes.draw();
@@ -1068,7 +1165,6 @@ export function createWorld(o: WorldOptions): World {
         gl.drawElements(gl.TRIANGLES, mesh.n, mesh.type, 0);
       },
       (at) => borrow(p, at),
-      pos < 1.02,
     );
   }
 
@@ -1134,8 +1230,10 @@ export function createWorld(o: WorldOptions): World {
       h = o.canvas.clientHeight || innerHeight,
       L = LEVELS[level],
       d = Math.min(devicePixelRatio || 1, small ? 2 : 1.5),
-      k = Math.min(1, Math.sqrt(L.px / (w * h * d * d))) * d;
-    G.size(w * k, h * k, L);
+      at = (px: number) => Math.min(1, Math.sqrt(px / (w * h * d * d))) * d,
+      k = at(L.px),
+      c = at(LEVELS[small ? 1 : 3].px);
+    G.size(w * k, h * k, L, w * Math.max(c, k), h * Math.max(c, k));
   }
   function resize() {
     if (G?.gl && road) {
@@ -1369,6 +1467,9 @@ export function createWorld(o: WorldOptions): World {
           },
           get chunks() {
             return chunks;
+          },
+          get cards() {
+            return cards;
           },
           get actors() {
             return actors;

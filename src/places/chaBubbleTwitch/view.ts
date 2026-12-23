@@ -124,9 +124,9 @@ export const view: ViewModule = {
         };
       f(800, 48);
       put(b.user, 72, INKS[b.id % 5]);
-      let z = 74;
-      do f(900, z--);
-      while (x.measureText(b.text).width > room && z > 46);
+      // measured once: every new size of a font is slow the first time
+      f(900, 74);
+      f(900, Math.floor(clamp((74 * room) / x.measureText(b.text).width, 46, 74)));
       put(b.text, 158, "#241003");
       if (b.emote) emote(x, b.emote, 494, 108);
       boards[i].b.paint(cv);

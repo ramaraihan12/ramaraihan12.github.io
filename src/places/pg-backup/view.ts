@@ -768,9 +768,7 @@ export const view: ViewModule = {
           { id: "drill", p: [x0, y0 + wide / 2, 0.4], r: 0.7 },
         ];
       },
-      draw(d) {
-        // the lamps set last may be another place's
-        d.room(lamps());
+      draw() {
         cyl.batch.draw();
       },
       dispose() {

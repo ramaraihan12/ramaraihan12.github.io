@@ -58,7 +58,12 @@ export function Scene({ children }: Props) {
           assets: "/world/",
           reduced: matchMedia(REDUCED).matches,
           portrait: matchMedia(PORTRAIT).matches,
-          sim: simNow,
+          // the scene asks for the places it's about to put up, well before you're there: nothing in them starts while you look
+          sim: (place) => {
+            const sim = simNow(place);
+            if (!sim) void loadSim(place)?.catch(() => {});
+            return sim;
+          },
         });
         undo.push(
           world.on("ready", () => !gone && setState("on")),

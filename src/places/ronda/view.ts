@@ -27,12 +27,15 @@ export const view: ViewModule = {
       beater = c.part("beater"),
       hook = log.home(),
       grip = watch.meta?.rig?.j?.handR as V3 | undefined,
+      up: V3 = V.add(slit, [-0.3, -0.3, 1]),
       hill: V3 = [26, 190, 24];
     let swing = 0,
       vs = 0,
       last = false,
       since = 1e9,
-      near = 0;
+      near = 0,
+      was = true,
+      told = 9;
     const knock = () => {
       vs += 1.5;
       c.sound.play("kentongan");
@@ -45,6 +48,8 @@ export const view: ViewModule = {
       ],
       call = () =>
         watch.do([...beat(2.4, 0.16), ...beat(3.4), ...beat(3.4, 0.1), { to: null, side: "R", hold: 2.6, look: hill }]);
+    // up to the step, not onto it
+    watch.room = { x: [-0.38, 0.3], y: [-0.4, 0.4] };
     watch.habits([
       () => [{ to: null, side: "R", hold: 2.4, look: hill }],
       () => [{ to: null, side: "R", hold: 1.8, look: [1.5, 74, 1.4] }],
@@ -77,6 +82,25 @@ export const view: ViewModule = {
         }
         last = q.on;
         since = q.since;
+        // the street goes dark, or comes back: each of them notices in his own time
+        const p = c.power();
+        if (p.on !== was) {
+          was = p.on;
+          told = 0;
+        }
+        const now = (n: number, at: number) => told === n && p.since > at && !!++told;
+        if (now(0, 0.6)) {
+          if (p.on || c.reduced) watch.glance(up, 1.4, true);
+          // the lantern is all they have now, so he turns it up; the beater stays in his other hand
+          else
+            watch.do([
+              { to: null, side: "L", look: up, hold: 0.7 },
+              { to: V.add(flame, [0.04, 0, 0.3]), side: "L", look: flame, hold: 1 },
+              { to: null, side: "L", look: hill, hold: 1.2 },
+            ]);
+        }
+        if (now(1, 1.4)) friend.glance(p.on ? up : flame, 1.7, true);
+        if (now(2, 2)) seller.glance(up, 1.2, true);
         // the log hangs from its rope
         vs += (-swing * 26 - vs * 1.1) * dt;
         swing += vs * dt;
