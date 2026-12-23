@@ -212,7 +212,7 @@ export const webProjects: Project[] = [
     name: "antre",
     kind: "Queue + booking",
     summary:
-      "Queue and booking for small clinics and barbershops. Book a slot with a deposit or take a walk-in ticket, and the TV in the waiting room calls your number out loud in Indonesian. Two counters never get the same ticket. 206 Pest tests, but the real Midtrans sandbox path isn't tested yet.",
+      "Queue and booking for small clinics and barbershops. Book a slot with a deposit or take a walk-in ticket, and the TV in the waiting room calls your number out loud in Indonesian. Two counters never get the same ticket. 231 Pest tests, but the real Midtrans sandbox path isn't tested yet.",
     flow: ["book or walk in", "midtrans deposit", "priority queue", "call next", "tv reads it out"],
     stack: ["Laravel 12", "React + Inertia", "Reverb", "PostgreSQL", "Midtrans"],
     href: repo("antre"),
