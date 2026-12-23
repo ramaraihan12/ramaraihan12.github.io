@@ -32,7 +32,7 @@ export const view: ViewModule = {
     h: 5.9,
     phone: { eye: [-2.9, 26.3, 1.45], at: [4.2, 28.12, 2.6], w: 7.1, h: 5.3 },
   },
-  tint: { A: [1.22, 1.24, 1.16], B: [1.0, 0.68, 0.34] },
+  tint: { A: [1.22, 1.24, 1.16], B: [2.1, 1.2, 0.5] },
   create(c: Ctx): PlaceView {
     const a = c.anchors,
       ins = a.ins as V3[],
@@ -162,6 +162,11 @@ export const view: ViewModule = {
       out = 0,
       arm = 0,
       B = 0,
+      live = 1,
+      side = -1,
+      rest = 0,
+      lit = false,
+      asked = false,
       rows = 0,
       roll = 1,
       limited = 0,
@@ -301,10 +306,11 @@ export const view: ViewModule = {
           waits = mine?.status === "waiting",
           last = s.keys[0].last;
         if (to < 0) to = Math.max(0, LINES.indexOf(last as Provider));
-        const quick = c.reduced ? 1 : Math.min(1, dt * 11);
+        const quick = Math.min(1, dt * 11);
         const apart = Math.abs(to - plug);
-        out += ((apart > 0.06 ? 0.26 : waits ? 0.15 : 0) - out) * Math.min(1, dt * 16);
-        if (out > 0.1 || apart < 0.06 || c.reduced) plug += (to - plug) * quick;
+        out += ((apart > 0.06 ? 0.26 : waits ? 0.15 : 0) - out) * Math.min(1, dt * 9);
+        if (out > 0.1 || apart < 0.06 || c.reduced)
+          plug += c.reduced ? to - plug : Math.max(-1.2 * dt, Math.min(1.2 * dt, (to - plug) * quick)); // no faster than she walks
         const i0 = Math.min(2, Math.floor(plug)),
           at = V.mix(jack[i0], jack[i0 + 1], plug - i0),
           shake = waits && !c.reduced ? Math.sin(t * 46) * 0.008 : 0,
@@ -329,7 +335,12 @@ export const view: ViewModule = {
         for (let i = 0; i < 4; i++) {
           const dead = i === 0 && !up,
             col = bad[i] > 0.02 ? V.mix(C[i], RED, clamp(bad[i] * 3)) : dead ? RED : C[i],
-            v = bad[i] > 0 ? 0.6 + bad[i] * 2.4 : dead ? (c.reduced || t % 1.1 < 0.55 ? 0.8 : 0.08) : 0.2 + glow[i] * 2.2,
+            v =
+              bad[i] > 0
+                ? 0.6 + bad[i] * 2.4
+                : dead
+                  ? (c.reduced || t % 1.1 < 0.55 ? 0.8 : 0.08) * live
+                  : 0.2 * live + glow[i] * 2.2,
             p = lamp[i];
           for (const [w, h] of [
             [0.21, 0.13],
@@ -337,14 +348,24 @@ export const view: ViewModule = {
             [0.18, 0.18],
           ])
             S.box([p[0] - 0.012, p[1], p[2]], [0.03, w, h], V.mul(col, 0.4), v);
-          c.sprites.put([p[0] - 0.05, p[1], p[2]], 0.24 + 0.16 * glow[i] + bad[i] * 0.16, col, 0.1 + (v - 0.2) * 0.4);
+          c.sprites.put(
+            [p[0] - 0.05, p[1], p[2]],
+            0.24 + 0.16 * glow[i] + bad[i] * 0.16,
+            col,
+            Math.max(0, 0.02 + 0.08 * live + (v - 0.2 * live) * 0.4),
+          );
         }
         // ---- what each key has left
         s.keys.forEach((k, j) => {
           for (let q = 0; q < k.limit; q++) {
             const on = q < k.left,
               p: V3 = [a.tokens[j][0] - 0.01, a.tokens[j][1] + (2 - q) * 0.075, a.tokens[j][2]];
-            S.box(p, [0.03, 0.05, 0.045], on ? [0.35, 1, 0.35] : [0.16, 0.03, 0.02], on ? 1.5 : k.left ? 0.05 : 1.3 * stopT);
+            S.box(
+              p,
+              [0.03, 0.05, 0.045],
+              on ? [0.35, 1, 0.35] : [0.16, 0.03, 0.02],
+              on ? 0.02 + 1.48 * live : k.left ? 0.05 : 1.3 * stopT,
+            );
           }
         });
         // ---- the signal by the tray: down and red when a key is over its limit
@@ -423,21 +444,28 @@ export const view: ViewModule = {
           if (f > 0) S.box([p[0], p[1], p[2] + 0.03 + flap * 0.5], [0.3, 0.07, 0.015 + Math.abs(flap)], col, 0, yaw);
         }
         // ---- the operator: her hand goes with the plug, she notes each answer on the strip, and looks up when a line snaps
-        const busy = out > 0.05 || waits || apart > 0.06;
+        // she stays at the board for a moment, in case the next question is right behind
+        const work = out > 0.05 || waits || apart > 0.06;
+        rest = work ? 0 : rest + dt;
+        const busy = work || (hands && rest < 0.6);
+        // one step along the board, so the plug is within an arm's reach, and again when it changes lines
+        const step = () => {
+          side = to;
+          op.go([stand[0], Math.min(stand[1], jack[to][1] + 0.66), 0], 1.7);
+          op.look(jack[to]);
+        };
+        if (busy && hands && to !== side) step();
         if (busy !== hands) {
           hands = busy;
           if (busy) {
             op.do([]);
-            // one step along the board, so the plug is within an arm's reach
-            op.go([stand[0], Math.min(stand[1], jack[to][1] + 0.62), 0], 2.2);
+            step();
             op.reach(() => [bodyC[0] - 0.05, bodyC[1] + 0.04, bodyC[2]], "L", 2.4);
-            op.look(jack[to]);
           } else {
-            op.go(null);
             op.reach(null, "L");
             op.look(null);
             op.do([
-              { to: note, side: "R", hold: 0.7, look: note },
+              { to: note, side: "R", hold: 0.7, look: note, go: null },
               { to: null, side: "R" },
             ]);
           }
@@ -474,14 +502,43 @@ export const view: ViewModule = {
           );
         }
         const p = c.power();
-        B += ((p.on ? 0 : 1) - B) * Math.min(1, dt * 2.2);
+        // dark with the rest of the street, until she has the lantern going
+        if (p.on) lit = asked = false;
+        else {
+          if (!asked) {
+            asked = true;
+            if (p.since < 2.6 && !hands)
+              op.do([
+                {
+                  to: V.add(a.flame, [0, -0.07, -0.12]),
+                  side: "R",
+                  hold: 0.4,
+                  pace: 1.3,
+                  look: a.flame,
+                  then: () => (lit = true),
+                },
+                { to: null, side: "R" },
+              ]);
+          }
+          if (p.since > 2.6 || c.reduced) lit = true;
+        }
+        live += ((p.on ? 1 : 0) - live) * Math.min(1, dt * 7);
+        B += ((lit ? 1 : 0) - B) * Math.min(1, dt * 3);
+        if (B > 0.05) c.sprites.put(a.flame, 0.36, [1, 0.62, 0.25], 0.8 * B);
       },
-      light: (ch) => (ch === "B" ? 0.16 + 0.84 * B : c.power().on ? 1 : 0),
+      light: (ch) =>
+        ch === "B"
+          ? B * (c.reduced ? 1 : 0.95 + 0.05 * Math.sin(performance.now() * 0.0087) * Math.sin(performance.now() * 0.0043))
+          : c.power().on
+            ? 1
+            : 0,
       lamps: () => [
-        [
-          [4.6, 27.6, 2.6],
-          [2.0, 2.0, 1.9],
-        ],
+        B > 0.5
+          ? [V.add(a.flame, [-0.25, -0.2, 0.25]), [1.5, 0.85, 0.35]]
+          : [
+              [4.6, 27.6, 2.6],
+              [2.0, 2.0, 1.9],
+            ],
         [
           [3.4, 28.4, 3.4],
           [0.9, 0.9, 0.9],

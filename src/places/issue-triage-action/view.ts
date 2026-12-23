@@ -1,6 +1,7 @@
 import type { Ctx, Hit, PlaceView, ViewModule } from "@/world/view";
 import { clamp, ease, mix, V, type V3 } from "@/world/math";
 import { signFont } from "@/world/sign";
+import type { Move } from "@/world/rig";
 import type { Issue, State } from "./sim";
 /**
  * What you see is the sim's state and nothing else:
@@ -230,6 +231,25 @@ export const view: ViewModule = {
       () => [{ to: chin, side: "L", hold: 0.9 }, { to: null, side: "L" }],
     ]);
 
+    /** the hand with the torch, held up toward something on the board */
+    const chest = V.add(man.home(), [0, 0, 1.24]),
+      aim = (p: V3): V3 => V.add(chest, V.mul(V.norm(V.sub(p, chest)), 0.46)),
+      beam = { p: desk, till: -1, on: 0 },
+      point = (p: V3, hold: number, then?: () => void): Move => ({
+        to: aim(p),
+        side: "R",
+        go: null,
+        look: p,
+        hold,
+        then: () => {
+          beam.p = p;
+          beam.till = clock + hold;
+          then?.();
+        },
+      }),
+      down: Move = { to: null, side: "R" };
+    let clock = 0;
+
     /** a sheet of paper between two frames, both given as middle, up and out */
     const sheet = (p: V3, up: V3, out: V3, size: number, col: V3, roll = 0) => {
       const n = V.norm(out),
@@ -395,13 +415,24 @@ export const view: ViewModule = {
 
         // ---- the man with the torch
         const last = s.issues[s.issues.length - 1],
-          state = `${last.id}${last.step}${kept.get(last.id)?.land ? 1 : 0}`;
+          state = `${last.id}${last.step}${kept.get(last.id)?.land ? 1 : 0}`,
+          first = [...kept.values()].find((k) => k.land && k.i !== last);
+        clock = t;
+        // while it's compared he shines along what's open already
+        if (heard && state !== heard && last.step === "comparing" && first) man.do([point(spot(1), 1.2), down]);
         if (heard && state !== heard && last.step === "done" && kept.get(last.id)?.land) {
+          const p = spot(kept.get(last.id)!.at);
           if (last.kind === "clear") {
-            man.nod();
+            man.do([point(p, 1.3, () => man.nod()), down]);
             c.sound.play("arrive");
+          } else if (last.kind === "repeat") {
+            // this one, and the one it repeats
+            man.do([point(p, 0.7), point(spot(0), 1.5, () => man.nod()), down]);
+            c.sound.play("known");
+          } else if (last.kind === "thin") {
+            man.do([point(p, 0.9), down, { to: chin, side: "L", look: p, hold: 1.6 }, { to: null, side: "L" }]);
+            c.sound.play("known");
           } else if (last.kind === "unclear") {
-            const p = spot(kept.get(last.id)!.at);
             man.do([
               { to: [p[0] - 0.03, p[1] - 0.22, p[2] - 0.2], side: "L", go: near, look: p, hold: 0.4 },
               { to: chin, side: "L", look: p, hold: 2.2 },
@@ -411,6 +442,14 @@ export const view: ViewModule = {
           else c.sound.play("known");
         }
         heard = state;
+        beam.on += ((clock < beam.till ? 1 : 0) - beam.on) * Math.min(1, dt * 7);
+        if (beam.on > 0.02) {
+          c.sprites.put([beam.p[0] - 0.08, beam.p[1], beam.p[2]], 0.8, [1, 0.86, 0.55], 0.5 * beam.on);
+          // the glass of the torch, which goes with his right forearm
+          const M = man.bones.subarray(128, 144),
+            tip = [0, 1, 2].map((k) => M[k] * 0.142 + M[4 + k] * 0.52 + M[8 + k] * 1.2 + M[12 + k]) as V3;
+          c.sprites.put(tip, 0.16, [1, 0.92, 0.7], 0.9 * beam.on);
+        }
         man.look(moving ?? (top ? desk : null));
       },
       light(ch) {

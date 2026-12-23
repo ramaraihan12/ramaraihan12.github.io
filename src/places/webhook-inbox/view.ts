@@ -27,9 +27,7 @@ export const view: ViewModule = {
       st = () => c.sim()?.state as State | undefined,
       loose = new Loose(c, "webhook-inbox", 4200),
       slot: V3 = a.slot,
-      [far, w1] = a.line as [V3, V3],
-      near = V.mix(far, w1, 0.62),
-      w0: V3 = [...far],
+      [w0, w1] = a.line as [V3, V3],
       [x0, x1] = a.across as [V3, V3],
       cells = a.cells as V3[],
       [t0, t1] = a.tray as [V3, V3],
@@ -74,13 +72,17 @@ export const view: ViewModule = {
       if (k.at === "shelf" && k.from === "gate") return V.mix([A[0] - 0.28, A[1], A[2] - 0.1], B, e);
       if (k.at === "app" || k.from === "app") {
         // out of the pigeonhole, up to the wire, along it to the hatch; and the same way back
-        const cell = k.at === "app" ? A : k.at === "shelf" ? B : cells[cellOf.get(k.id) ?? 3],
+        const cell = k.at === "app" ? A : B,
           u = k.at === "app" ? e : 1 - e,
-          front: V3 = [cell[0] + 0.55, cell[1], cell[2] + 0.06];
-        if (k.at === "dead letters") return V.mix(A, V.add(B, [0.12 * Math.sin(Math.PI * e), 0, 0.5 * Math.sin(Math.PI * e)]), e);
+          front: V3 = [cell[0] + 0.55, cell[1], cell[2] + 0.06],
+          top = V.add(x0, [0.12, -0.2, -0.1]);
         if (u < 0.2) return V.mix(cell, front, u / 0.2);
-        const l = sag(V.add(x0, [0.12, -0.2, -0.24]), a.hatch.out, 0.1, clamp((u - 0.42) / 0.58));
-        return u < 0.42 ? V.mix(front, V.add(x0, [0.12, -0.2, -0.24]), (u - 0.2) / 0.22) : l;
+        if (u < 0.42) return V.mix(front, top, (u - 0.2) / 0.22);
+        // it stays up on the wire until it's past the postman's cap, and only then comes down to the hatch
+        const w = (u - 0.42) / 0.58,
+          l = V.mix(top, a.hatch.out, w);
+        l[2] = mix(top[2], a.hatch.out[2], ease(clamp((w - 0.62) / 0.38)));
+        return l;
       }
       if (k.at === "turned away") {
         const h: V3 = a.chute;
@@ -104,10 +106,12 @@ export const view: ViewModule = {
     const pak = c.person("postman"),
       bundle = c.part("bundle"),
       papers = (x: number, z: number) => (): V3 => V.add(pak.hand("R"), [0.03, x, z]),
-      cap = (): V3 => V.add(pak.mouth(), [-0.02, -0.04, 0.17]),
+      cap = (): V3 => V.add(pak.mouth(), [-0.05, -0.12, 0.13]),
+      // one turn, as fast as an arm goes round
+      angle = () => 0.6 - 2 * Math.PI * ease(1 - crank),
       knob = (): V3 => {
         const o = a.crank as V3,
-          r = -crank * crank * 13 + 0.6;
+          r = angle();
         return [o[0] + 0.08, o[1] - 0.18 * Math.sin(r), o[2] + 0.18 * Math.cos(r)];
       };
     // his own small jobs: he leafs through the letters, squares his cap, checks the crank
@@ -139,10 +143,7 @@ export const view: ViewModule = {
         dark += ((pw.on || pw.since < 1.6 ? 0 : 1) - dark) * Math.min(1, dt * 2);
         const T = view.tint.A;
         for (let i = 0; i < 3; i++) T[i] = mix(LIT[i], LANTERN[i], dark);
-        // the wires: from the street into the slot, and across to the app. The first one runs right past the stop next door,
-        // so it's only let out once the camera is here
-        const come = loose.eye ? ease(clamp((loose.eye[1] - 19.6) / 2.4)) : 0;
-        for (let i = 0; i < 3; i++) w0[i] = mix(near[i], far[i], come);
+        // the wires: from the post on the kerb into the slot, and across to the app
         const pts = (p: V3, q: V3, d: number, n: number) => Array.from({ length: n + 1 }, (_, i) => sag(p, q, d, i / n));
         c.ropes.line(pts(V.add(w0, [0, 0, 0.2]), V.add(w1, [0, 0, 0.2]), 0.18, 10), 0.008, 0);
         c.ropes.line(pts(x0, V.add(x1, [0.06, 0, 0.34]), 0.1, 8), 0.008, 0);
@@ -152,7 +153,7 @@ export const view: ViewModule = {
           c.sound.play(up ? "plug" : "cut");
           // he pushes his cap back at a shut shutter, and nods when it opens
           if (up) pak.nod();
-          else pak.do([{ to: cap, side: "L", look: a.hatch.out, hold: 1.4, pace: 1.3 }, { to: null, side: "L" }]);
+          else pak.do([{ to: cap, side: "L", look: a.hatch.out, hold: 0.7, pace: 1.3 }, { to: null, side: "L" }]);
         }
         was = up;
         shut = c.reduced ? (up ? 0 : 1) : clamp(shut + (up ? -dt * 2.1 : dt * 3.6));
@@ -216,7 +217,7 @@ export const view: ViewModule = {
           d.at = V.mix(d.at, p, f);
           const moving = k.p < 1 && !c.reduced,
             air = moving && (k.at === "app" || k.from === "app" || k.from === "outside");
-          const roll = k.at === "turned away" ? 0.55 : k.at === "dead letters" ? (((k.id * 37) % 11) - 5) * 0.045 : air ? clamp(v[1] * 1.6, -0.5, 0.5) : (((k.id * 29) % 7) - 3) * 0.02,
+          const roll = k.at === "turned away" ? 0.55 : k.at === "dead letters" ? (((k.id * 37) % 11) - 5) * 0.045 : air ? clamp(v[1] * 1.2, -0.28, 0.28) : (((k.id * 29) % 7) - 3) * 0.02,
             pitch = k.at === "turned away" ? 0.5 : k.at === "dead letters" ? -0.22 : k.at === "gate" && !moving ? 0.9 : -0.08;
           d.roll += (roll - d.roll) * Math.min(1, dt * 12);
           d.pitch += (pitch - d.pitch) * Math.min(1, dt * 12);
@@ -278,14 +279,13 @@ export const view: ViewModule = {
         // the crank by the tray turns when they are sent again
         const jobs = L.reduce((x, k) => x + k.job - 1, 0);
         if (jobs > sent && sent >= 0) {
-          crank = 1;
-          pak.do([{ to: knob, side: "L", look: knob, hold: 0.9, pace: 2.4 }, { to: null, side: "L" }]);
+          pak.do([{ to: knob, side: "L", look: knob, hold: 1.5, pace: 1.7, then: () => (crank = 1) }, { to: null, side: "L" }]);
           c.sound.play("till");
         }
         sent = jobs;
-        crank = Math.max(0, crank - dt * 0.9);
+        crank = Math.max(0, crank - dt / 1.4);
         const o = a.crank as V3,
-          r = -crank * crank * 13 + 0.6;
+          r = angle();
         S.put([0.02, 0, 0], [0, 0.03 * Math.cos(r), 0.03 * Math.sin(r)], [0, -0.2 * Math.sin(r), 0.2 * Math.cos(r)], [o[0], o[1] - 0.09 * Math.sin(r), o[2] + 0.09 * Math.cos(r)], [0.45, 0.31, 0.11]);
         S.box([o[0] + 0.05, o[1] - 0.18 * Math.sin(r), o[2] + 0.18 * Math.cos(r)], [0.1, 0.04, 0.04], [0.12, 0.05, 0.03]);
         const dead = L.some((k) => k.status === "dead");

@@ -36,7 +36,7 @@ export const view: ViewModule = {
       ground = a.ground as V3[],
       [n0, n1] = a.string as [V3, V3],
       [c0, c1] = a.cord as [V3, V3],
-      { yes, no, mark, roll, vane, bin } = a as Record<string, V3>,
+      { yes, no, mark, roll, vane, bin, type, corner } = a as Record<string, V3>,
       keys = a.keys as V3[],
       add = V.add,
       DOOR = [1, 3, 5]; // which gate each of the three birds lives behind
@@ -46,7 +46,11 @@ export const view: ViewModule = {
     let hen = false,
       pull = false,
       sheet = false,
+      behind = false, // he is at his table
+      tick = 0,
       corn = 0;
+    // a table and two posts leave him little room: he walks where he's told to, and doesn't step anywhere by himself
+    pak.room = { x: [-0.1, 0.1], y: [-0.2, 0.2] };
     const eye = (): V3 => loose.eye ?? [2.4, 55, 1],
       rest = (side: "L" | "R"): Move => ({ to: null, side }),
       stand = add(c1, [0, -0.34, -0.08]),
@@ -59,17 +63,19 @@ export const view: ViewModule = {
       },
       call = (): Move[] => [
         // a hen in the raised hand brings the others home: every keeper here does it this way
-        { to: add(stand, [0.1, -0.42, 0.12]), side: "L", look: [-6, 56.3, 5.5], pace: 2, then: () => (hen = true) },
-        { to: add(stand, [0.16, -0.34, 0.0]), side: "L", pace: 1.6 },
-        { to: add(stand, [0.1, -0.44, 0.14]), side: "L", pace: 1.6 },
-        { to: add(stand, [0.16, -0.36, 0.02]), side: "L", pace: 1.6 },
+        { to: add(stand, [0.1, -0.42, 0.12]), side: "L", look: [-6, 56.3, 5.5], pace: 1.5, then: () => (hen = true) },
+        { to: add(stand, [0.16, -0.34, 0.0]), side: "L", pace: 1.2 },
+        { to: add(stand, [0.1, -0.44, 0.14]), side: "L", pace: 1.2 },
         { to: add(stand, [0.02, -0.4, -0.5]), side: "L", look: null, then: () => (hen = false) },
         rest("L"),
       ];
-    pak.habits([
+    /** a hand on its half of the keys: along the row, and a small tap */
+    const typing = (i: number) => (): V3 =>
+      add(keys[i], [0, 0.035 * Math.sin(tick * (1.5 + i * 0.4) + i), 0.02 + 0.016 * Math.sin(tick * 11 + i * Math.PI)]);
+    const home = [
       () => [
-        { to: add(plan[0], [0.12, 0.72, -0.02]), side: "L", look: plan[0], hold: 0.7 },
-        { to: add(plan[1], [0.12, 0.72, 0]), side: "L", look: plan[1], hold: 0.6 },
+        { to: add(plan[0], [0.12, 0.9, -0.24]), side: "L", look: plan[0], hold: 0.7 },
+        { to: add(plan[1], [0.12, 0.9, -0.04]), side: "L", look: plan[1], hold: 0.6 },
         { to: null, side: "L", look: eye, hold: 1.4 },
       ],
       () => [
@@ -83,7 +89,15 @@ export const view: ViewModule = {
         rest("R"),
       ],
       () => [{ to: null, look: holes[2], hold: 1.8 }],
-    ]);
+    ] as (() => Move[])[];
+    pak.habits(home);
+    /** to the table or back, round its end */
+    const table = (yes: boolean): Move[] => {
+      const was = behind;
+      behind = yes;
+      pak.habits(yes ? [() => [{ to: null, look: perch[1], hold: 1.8 }], () => [{ to: null, look: note(1), hold: 1.6 }]] : home);
+      return was === yes ? [] : [{ go: corner, to: null, side: "R", look: yes ? note(0) : null }, { go: yes ? type : null, to: null, side: "R" }];
+    };
 
     const birds: Bird[] = DOOR.map((i) => ({ at: holes[i], from: holes[i], back: 1, yaw: OUT, seen: "loft", look: 0, next: 0 }));
     let step = "",
@@ -125,6 +139,7 @@ export const view: ViewModule = {
           pw = c.power(),
           still = c.reduced;
         loose.begin();
+        tick = t;
         dark += ((pw.on || pw.since < 1.6 ? 0 : 1) - dark) * Math.min(1, dt * 2);
         for (let i = 0; i < 3; i++) view.tint.A[i] = mix(WARM[i], LANTERN[i], dark);
         const L = lamp();
@@ -155,43 +170,41 @@ export const view: ViewModule = {
             if (s.step === "searching" && s.round === 1) {
               c.sound.play("plug");
               pak.do([
-                { to: c1, side: "R", look: c0, pace: 3, then: () => (pull = true) },
-                { to: add(c1, [0, 0, -0.3]), side: "R", look: holes[1], pace: 3, hold: 0.12, then: () => (pull = false) },
+                { to: c1, side: "R", look: c0, pace: 2.2, then: () => (pull = true) },
+                { to: add(c1, [0, 0, -0.26]), side: "R", look: holes[1], pace: 2, hold: 0.12, then: () => (pull = false) },
                 { to: null, side: "R", look: [-6, 56.3, 6], hold: 0.2 },
                 ...call(),
               ]);
             } else if (s.step === "searching") {
               c.sound.play("tube");
-              pak.do([{ to: add(c1, [0.05, 0.15, -0.1]), side: "R", look: holes[5], pace: 2.4, hold: 0.25 }, rest("R"), ...call()]);
+              pak.glance(holes[5], 1.6, true);
             }
             if (s.step === "looking for gaps") {
               hen = false;
               pak.do([
-                { go: a.type, to: add(note(0), [0.05, -0.1, -0.22]), side: "R", look: note(0), pace: 2 },
-                { to: add(note(1), [0.05, -0.18, -0.22]), side: "R", look: () => note(1), pace: 1.8, hold: 0.25 },
-                { go: null, to: null, side: "R", look: () => note(2), hold: 0.3 },
+                // round to the back of his table, reading what hangs there, and a finger at the one that's missing
+                ...table(true),
+                { to: add(type, [0.42, 0.42, 1.36]), side: "R", look: () => note(2), hold: 0.7 },
+                rest("R"),
               ]);
             }
             if (s.step === "writing") {
               c.sound.play("till");
-              pak.do([
-                { go: a.type, to: keys[0], side: "L", look: roll, pace: 2.4 },
-                ...Array.from({ length: 9 }, (_, i): Move => ({ to: add(keys[i % 2], [0, (i % 3) * 0.02, i % 2 ? 0.015 : 0]), side: i % 2 ? "R" : "L", look: roll, pace: 3.6, hold: 0.01 })),
-              ]);
+              pak.do([...table(true), { go: type, to: typing(0), side: "L", look: roll }, { to: typing(1), side: "R", look: roll, hold: 1e6 }]);
             }
             if (s.step === "done") {
               c.sound.play("arrive");
               pak.do([
-                { to: add(roll, [0, 0, 0.2]), side: "R", look: roll, pace: 2, then: () => (sheet = true) },
+                { to: add(roll, [0, 0.06, 0.16]), side: "R", look: roll, then: () => (sheet = true) },
                 rest("L"),
-                { go: null, to: () => add(pak.mouth(), [0.34, 0.2, -0.44]), side: "R", look: eye, hold: 1e6, pace: 1.1 },
+                { to: add(type, [0.36, 0.3, 1.09]), side: "R", look: eye, hold: 1e6 },
               ]);
             }
             if (no_) {
               c.sound.play("cut");
               fall = 0;
               pak.do([
-                { to: add(plan[1], [0.14, 0.7, 0.1]), side: "L", look: plan[1], pace: 2.4 },
+                { to: add(plan[1], [0.14, 0.86, 0]), side: "L", look: plan[1], pace: 2.4 },
                 { to: add(bin, [0.05, 0.2, 0.75]), side: "L", look: bin, pace: 1.6, hold: 0.3 },
                 { to: null, side: "L", look: eye, hold: 1.6 },
               ]);
@@ -200,8 +213,9 @@ export const view: ViewModule = {
               c.sound.play("till");
               sheet = hen = false;
               pak.do([
-                { go: null, to: add(plan[0], [0.12, 0.72, 0]), side: "L", look: plan[0], pace: 2.2, hold: 0.45 },
-                { to: add(plan[1], [0.12, 0.72, 0]), side: "L", look: plan[1], pace: 1.8, hold: 0.45 },
+                ...table(false),
+                { go: null, to: add(plan[0], [0.12, 0.9, -0.24]), side: "L", look: plan[0], pace: 1.6, hold: 0.45 },
+                { to: add(plan[1], [0.12, 0.9, -0.04]), side: "L", look: plan[1], pace: 1.8, hold: 0.45 },
                 { to: null, side: "L", look: eye, hold: 1.5 },
                 rest("R"),
               ]);

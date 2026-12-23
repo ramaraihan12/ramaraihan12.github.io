@@ -176,13 +176,22 @@ export const view: ViewModule = {
       ding = 0,
       B = 0,
       glow = 1,
+      lit = false,
+      asked = false,
       chips: { p: V3; v: V3; t: number }[] = [],
       first = true;
     const block: V3 = [bench[0], bench[1], bench[2]],
-      up: V3 = V.add(block, [0.1, 0.02, 0.34]),
+      // out to his own side, so the mallet never comes up in front of his face
+      up: V3 = V.add(block, [0.05, 0.27, 0.2]),
       down: V3 = V.add(block, [0.03, 0.03, 0.13]),
       hold: V3 = V.add(block, [0.02, -0.13, 0.08]);
+    // where the mallet lies while his hand is at the lamp
+    const spot: V3 = V.add(block, [-0.02, 0.3, 0.05]);
+    let laid = false,
+      rest = 0;
     const knock = (n: number, pace: number) => {
+      if (asked && !lit) return;
+      laid = false;
       carver.reach(hold, "L", 2.5);
       carver.do([
         ...Array.from({ length: n }, () => [
@@ -210,7 +219,29 @@ export const view: ViewModule = {
       step(dt, t) {
         const s = st(),
           pw = c.power();
-        B += ((pw.on || pw.since < 1.2 ? 0 : 1) - B) * Math.min(1, dt * 1.8);
+        // after a cut it stays dark until he has turned up the oil lamp
+        if (pw.on) lit = asked = false;
+        else {
+          if (!asked) {
+            asked = true;
+            if (pw.since < 2.6)
+              carver.do([
+                { to: spot, side: "R", hold: 0.05, pace: 1.8, look: a.flame, then: () => (laid = true) },
+                {
+                  to: V.add(a.flame, [0.02, -0.07, -0.04]),
+                  side: "R",
+                  hold: 0.35,
+                  pace: 1.2,
+                  look: a.flame,
+                  then: () => (lit = true),
+                },
+                { to: spot, side: "R", hold: 0.08, look: spot, then: () => (laid = false) },
+                { to: null, side: "R" },
+              ]);
+          }
+          if (pw.since > 2.6 || c.reduced) lit = true;
+        }
+        B += ((lit ? 1 : 0) - B) * Math.min(1, dt * 3);
         glow += ((pw.on ? 1 : 0) - glow) * Math.min(1, dt * 7);
         ding = Math.max(0, ding - dt);
         strike += dt;
@@ -228,7 +259,8 @@ export const view: ViewModule = {
         }
         // what's on the bench: the blank being cut, the mallet, the chisel
         S.box([block[0], block[1], block[2] - 0.012], [0.26, 0.5, 0.045], [0.55, 0.32, 0.12], 0.04, 0.12);
-        const R = carver.hand("R"),
+        rest += ((laid ? 1 : 0) - rest) * (c.reduced ? 1 : Math.min(1, dt * 14));
+        const R = V.mix(carver.hand("R"), spot, rest),
           L = carver.hand("L");
         seg(V.add(R, [0.04, 0.02, -0.02]), V.add(R, [-0.1, -0.06, 0.05]), 0.028, [0.32, 0.16, 0.06]);
         S.box(V.add(R, [-0.13, -0.075, 0.065]), [0.1, 0.17, 0.1], [0.42, 0.2, 0.07], 0.02, 0.5);

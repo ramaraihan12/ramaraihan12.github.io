@@ -250,8 +250,8 @@ def build(K):
     K.lbox(tu + 0.52, tu + 1.46, F + 0.43, F + 0.445, 0.53, 0.65, "brass", "b", dens=0.7)
     K.META["tray"] = [K.pt(tu + 0.30, F + 0.17, 0.80), K.pt(tu + 1.70, F + 0.23, 0.80)]
     # a brass crank at the end of the tray sends them again
-    K.lathe((tu + 2.16, F + 0.06, 0.72), [(0, -0.08), (0.07, -0.05), (0.07, 0.05), (0, 0.08)], "brass", 10)
-    K.META["crank"] = K.pt(tu + 2.16, F + 0.13, 0.72)
+    K.lathe((tu + 2.16, F + 0.06, 0.98), [(0, -0.08), (0.07, -0.05), (0.07, 0.05), (0, 0.08)], "brass", 10)
+    K.META["crank"] = K.pt(tu + 2.16, F + 0.13, 0.98)
 
     # ---- your app: a small house, end on to the street, with a service hatch
     h0, hW, hH, rd = 5.08, 3.22, 2.86, 1.62
@@ -349,9 +349,11 @@ def build(K):
     K.tf = o
     K.mesh(postman(), (4.92, 0.72, 0.1), 0.35, 1.0, gloss=0.6, name="postman")
     K.part("bundle", lambda k: [k.box(-0.11, 0.11, -0.012 + q * 0.016, 0.0 + q * 0.016, -0.03, 0.12 - q * 0.012, "cloth2", vc=True) for q in range(3)], (4.8, 0.95, 1.3))
-    # wires the letters travel on
+    # wires the letters travel on. The first one starts at a post of its own on the kerb, low enough to stay under the name
+    K.tube((0.02, 0.95, 0.08), (0.02, 0.95, 2.36), 0.024, "iron", 6, caps=True)
+    K.lathe((0.02, 0.95, 2.36), [(0, -0.05), (0.045, -0.02), (0.045, 0.02), (0, 0.05)], "brass", 8)
     K.META.update(
-        line=[K.pt(B(-3.4), 6.2, 1.95), K.pt(B(1.33), F + 0.34, 2.66)],
+        line=[K.pt(0.02, 0.95, 2.12), K.pt(B(1.33), F + 0.34, 2.50)],
         across=[K.pt(B(BW) + 0.02, F + 0.25, 2.30), K.pt(hat[0] + 0.40, d0 + 0.22, 1.92)],
     )
     parts("webhook-inbox", dict(

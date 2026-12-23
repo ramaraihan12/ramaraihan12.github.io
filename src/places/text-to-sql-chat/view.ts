@@ -85,8 +85,9 @@ export const view: ViewModule = {
         { to: null, side: "L" },
       ],
       () => [
-        { to: () => V.add(mbak.hand("R"), [0.02, 0.05, 0.02]), side: "L", look: () => mbak.hand("R"), hold: 0.7 },
-        { to: null, side: "L" },
+        // she lifts the basket a little to see what's in it
+        { to: V.add(mbak.home(), [-0.3, 0.16, 1.0]), side: "R", look: () => mbak.hand("R"), hold: 1 },
+        { to: null, side: "R" },
       ],
       () => [{ to: null, look: () => juru.mouth(), hold: 1.6 }],
     ]);

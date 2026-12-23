@@ -1,4 +1,5 @@
 import type { Ctx, Hit, PlaceView, ViewModule } from "@/world/view";
+import type { Move } from "@/world/rig";
 import { ease, mix, V, type V3 } from "@/world/math";
 import { signFont } from "@/world/sign";
 import { paint } from "@/places/paint";
@@ -248,42 +249,20 @@ export const view: ViewModule = {
       cardMid = at(1.36, -0.1, 1.5),
       standMid = at(lu, -0.1, 1.45),
       over = at(0.86, 0.3, 1.2);
+    mas.room = { x: [-0.05, 0.12], y: [-0.2, 0.2] };
+    ask.room = { x: [-0.3, 0.3], y: [-0.15, 0.4] };
+    // on this side of the street his right hand is at the copier and his left at the stand
+    const pile = at(4.02, -0.26, 1.06);
     mas.habits([
       () => [
-        { to: knobs, side: "L", look: knobs, hold: 0.3 },
-        { to: V.add(knobs, [0, -0.07, 0]), side: "L", look: knobs, hold: 0.5 },
-        { to: null, side: "L" },
-      ],
-      () => [
-        // squares up a pile of copies
-        {
-          to: at(4.2, -0.3, 1.1),
-          side: "R",
-          look: at(4.3, -0.3, 1.05),
-          hold: 0.12,
-        },
-        {
-          to: at(4.3, -0.3, 1.06),
-          side: "R",
-          look: at(4.3, -0.3, 1.05),
-          hold: 0.08,
-          pace: 2,
-        },
-        {
-          to: at(4.2, -0.3, 1.1),
-          side: "R",
-          look: at(4.3, -0.3, 1.05),
-          hold: 0.05,
-          pace: 2,
-        },
-        {
-          to: at(4.3, -0.3, 1.06),
-          side: "R",
-          look: at(4.3, -0.3, 1.05),
-          hold: 0.2,
-          pace: 2,
-        },
+        { to: knobs, side: "R", look: knobs, hold: 0.3 },
+        { to: V.add(knobs, [0, -0.06, 0]), side: "R", look: knobs, hold: 0.5 },
         { to: null, side: "R" },
+      ],
+      // smooths out the copy on the counter
+      () => [
+        ...[0.06, -0.05, 0.05].map((x): Move => ({ to: V.add(pile, [x * 0.4, x, 0]), side: "L", look: pile, hold: 0.12 })),
+        { to: null, side: "L" },
       ],
       () => [{ to: null, hold: 1.6, look: () => ask.mouth() }],
     ]);
@@ -309,11 +288,11 @@ export const view: ViewModule = {
       () => [
         {
           to: () => V.add(ask.mouth(), [side * -0.02, 0.05, -0.1]),
-          side: "R",
+          side: "L",
           hold: 1.4,
           look: standMid,
         },
-        { to: null, side: "R" },
+        { to: null, side: "L" },
       ],
     ]);
     // ---- binders
@@ -377,7 +356,8 @@ export const view: ViewModule = {
                   ? 0.55 + 0.45 * Math.sin(t * 40) * (c.reduced ? 0 : 1)
                   : 1;
         B += (lamp - B) * Math.min(1, dt * (c.reduced ? 60 : 9));
-        stage.rest = V.mul([0.36, 0.42, 0.24], B * 0.4);
+        // in a power cut only the lamp over the stand burns, on its battery. What is near it still catches some of its light
+        stage.rest = V.mul([0.36, 0.42, 0.24], B * mix(0.1, 0.4, on));
         if (q.id !== asked || q.step !== step) {
           const fresh = q.id !== asked && asked >= 0;
           asked = q.id;
@@ -390,7 +370,7 @@ export const view: ViewModule = {
                 side: "R",
                 look: () => mas.mouth(),
                 hold: 0.9,
-                pace: 2,
+                pace: 1.4,
               },
               { to: null, side: "R", look: standMid, hold: 0.8 },
             ]);
@@ -401,37 +381,37 @@ export const view: ViewModule = {
           if (q.step === "searching") {
             c.sound.play("known");
             mas.do([
-              { to: knobs, side: "L", look: knobs, hold: 0.5, pace: 2.6 },
-              { to: null, side: "L", look: standMid, hold: 0.4, pace: 1.6 },
+              { to: knobs, side: "R", look: knobs, hold: 0.5, pace: 1.7 },
+              { to: null, side: "R", look: standMid, hold: 0.4, pace: 1.3 },
             ]);
           }
           if (q.step === "answering")
             mas.do([
               {
-                to: at(3.98, -0.32, 1.48),
-                side: "R",
+                to: at(3.97, -0.32, 1.44),
+                side: "L",
                 look: standMid,
                 hold: 1.4,
-                pace: 1.7,
+                pace: 1.3,
               },
-              { to: null, side: "R", look: () => ask.mouth(), hold: 0.6 },
+              { to: null, side: "L", look: () => ask.mouth(), hold: 0.6 },
             ]);
           if (q.step === "answered") ask.nod();
           if (q.step === "refused") {
             // nothing here: both hands open
             mas.do([]);
-            mas.reach(at(4.0, -0.52, 1.3), "R", 1.8);
-            mas.reach(at(4.84, -0.52, 1.3), "L", 1.8);
+            mas.reach(at(3.92, -0.4, 1.27), "L", 1.2);
+            mas.reach(at(4.66, -0.38, 1.24), "R", 1.05);
             mas.glance(ask.mouth(), 3);
             ask.do([
               {
                 to: () => V.add(ask.mouth(), [side * -0.02, 0.05, -0.1]),
-                side: "R",
+                side: "L",
                 look: cardMid,
                 hold: 2,
                 pace: 1.2,
               },
-              { to: null, side: "R" },
+              { to: null, side: "L" },
             ]);
           }
         }
@@ -456,8 +436,9 @@ export const view: ViewModule = {
               z = r.z + 0.235 + wave * 0.35,
               v = 0.86 + 0.14 * Math.sin(i * 2.4 + k),
               col = V.mul(ROW[k], v),
-              hot = h?.cited ? 1 : 0;
-            stage.box(u, d, z, w, 0.3, 0.46, col, wave * 2.6 + hot * 0.16);
+              hot = h?.cited ? 1 : 0,
+              near = (1 - on) * B * 0.3 * Math.exp(-((u - lu) ** 2) * 0.55 - (z - 1.75) ** 2 * 4);
+            stage.box(u, d, z, w, 0.3, 0.46, col, wave * 2.6 + hot * 0.16 + near);
             stage.box(u, d + 0.152, z + 0.06, w * 0.62, 0.006, 0.17, hot ? YELLOW : PAPER, 0.06 + wave * 5 + hot * 1.1);
             stage.box(u, d + 0.152, z - 0.14, 0.05, 0.006, 0.05, [0.03, 0.02, 0.02]);
             if (!c.small && !hot)
@@ -528,11 +509,12 @@ export const view: ViewModule = {
           cardKey = k2;
           paintCard(s, chars);
         }
-        stand.self = 0.1 + 0.16 * on + 0.8 * B;
-        card.self = 0.16 + 0.66 * on + 0.12 * B;
+        stand.self = 0.1 + 0.16 * on + 0.8 * B * mix(0.8, 1, on);
+        card.self = 0.1 + 0.72 * on + 0.12 * B;
         // the lamp's own tube, and its pool
         stage.box(lu, ld, lz, 1.12, 0.05, 0.03, [0.9, 1, 0.75], 0.1 + 5 * B);
-        for (const x of [-0.4, 0, 0.4]) c.sprites.put(at(lu + x, ld + 0.02, lz - 0.02), 0.42, [0.8, 1, 0.55], 0.22 * B);
+        for (let x = -0.45; x < 0.5; x += 0.15)
+          c.sprites.put(at(lu + x, ld + 0.02, lz - 0.02), 0.42, [0.8, 1, 0.55], mix(0.2, 0.1, on) * B);
         // the copier reads while the search runs
         const [g0, g1, gb, gf, gz] = a.glass as number[],
           scan = q.step === "searching" ? (c.reduced ? 0.5 : 0.5 - 0.5 * Math.cos(t * 7)) : -1;
@@ -553,10 +535,9 @@ export const view: ViewModule = {
         }
         stage.box(5.6, 0.008, 0.8, 0.05, 0.02, 0.03, live ? YELLOW : [0.1, 0.9, 0.35], on * 2.4);
         // the slip with the question
-        const hand = ask.hand("R"),
-          away = Math.hypot(...V.sub(hand, over)) < 0.5 || live;
-        if (away || q.step === "refused") {
-          const o = V.add(hand, [side * 0.05, 0.02, 0.07]);
+        {
+          const hand = ask.hand("R"),
+            o = V.add(hand, [side * 0.05, 0.02, 0.07]);
           stage.boxes.put([0, 0.17, 0], [side * 0.03, 0, 0.2], [0.004, 0, 0], o, YELLOW, 0.25);
           stage.boxes.put([0, 0.11, 0], [side * 0.003, 0, 0.02], [0.012, 0, 0], V.add(o, [0, 0, 0.04]), [0.08, 0.05, 0.02]);
           stage.boxes.put([0, 0.08, 0], [side * 0.003, 0, 0.02], [0.012, 0, 0], V.add(o, [0, 0.01, -0.01]), [0.08, 0.05, 0.02]);
@@ -569,7 +550,7 @@ export const view: ViewModule = {
             c.boxes.box(at(u, 1.18, mix(2.68, 0.12, f * f)), [0.005, 0.005, 0.05 + f * 0.1], [0.6, 0.7, 0.72], 0.05);
           }
       },
-      light: (ch) => (ch === "B" ? B : on),
+      light: (ch) => (ch === "B" ? B * mix(0.5, 1, on) : on),
       lamps: () => [
         [at(3, 1.4, 2.4), V.mul([1.5, 1.2, 0.75], on)],
         [at(1.2, 0.7, 2.3), V.mul([1, 0.8, 0.5], on)],

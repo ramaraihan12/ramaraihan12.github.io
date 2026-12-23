@@ -107,24 +107,49 @@ export const view: ViewModule = {
         })),
         { to: null, side: "L" },
       ],
-      turn = (p: Person): Move[] => [
+      ahead = (p: Person, o: Person): V3 => {
+        const d = V.sub(o.mouth(), p.mouth());
+        return V.norm([d[0], d[1], 0]);
+      },
+      // the book is too far off to touch from a chair, so they show each other what's on their phone
+      show = (p: Person, o: Person): Move[] => [
         {
-          to: V.add(book, [0.05, p === me ? -0.13 : 0.13, 0.03]),
-          side: "L",
-          look: book,
-          hold: 0.4,
+          to: V.add(p.hand("R"), V.add(V.mul(ahead(p, o), 0.16), [0, 0, 0.05])),
+          side: "R",
+          look: () => o.mouth(),
+          hold: 1.7,
+          then: () => {
+            if (o.idle)
+              o.do([
+                {
+                  to: null,
+                  side: "L",
+                  look: () => p.hand("R"),
+                  hold: 1.3,
+                  then: () => o.nod(),
+                },
+              ]);
+          },
         },
+        { to: null, side: "R" },
+      ],
+      think = (p: Person, o: Person): Move[] => [
         {
-          to: V.add(book, [-0.08, p === me ? 0.02 : -0.02, 0.09]),
+          to: () =>
+            V.add(p.mouth(), V.add(V.mul(ahead(p, o), 0.02), [0, 0, -0.08])),
           side: "L",
-          look: book,
-          hold: 0.1,
-          pace: 0.8,
+          look: [jar[0], jar[1], jar[2] + TALL * 0.6],
+          hold: 1.4,
         },
         { to: null, side: "L" },
-      ];
-    me.habits([() => turn(me), () => tapping(me, 4)]);
-    wife.habits([() => tapping(wife, 5), () => turn(wife)]);
+      ],
+      rest = new Map([me, wife].map((p) => [p, p.hand("R")]));
+    me.habits([() => show(me, wife), () => tapping(me, 4), () => think(me, wife)]);
+    wife.habits([
+      () => tapping(wife, 5),
+      () => show(wife, me),
+      () => think(wife, me),
+    ]);
 
     let shown = -1,
       drain = 1,
@@ -137,10 +162,19 @@ export const view: ViewModule = {
       seen = new Set<number>();
     const bez = (p: V3, m: V3, q: V3, t: number): V3 =>
       V.mix(V.mix(p, m, t), V.mix(m, q, t), t);
-    /** a phone in the right hand: a dark slab, its lit side toward the face */
+    /** a phone in the right hand: a dark slab, its lit side toward the face, or round to the other one when it's held out */
     const phone = (p: Person, lit: number) => {
       const h = p.hand("R"),
-        to = V.norm(V.sub(p.mouth(), h)),
+        o2 = p === me ? wife : me,
+        f = ahead(p, o2),
+        out = V.sub(h, rest.get(p)!),
+        q = ease(clamp((out[0] * f[0] + out[1] * f[1] - 0.03) / 0.1)),
+        to = V.norm(
+          V.add(
+            V.mix(V.norm(V.sub(p.mouth(), h)), V.norm(V.sub(o2.mouth(), h)), q),
+            [2 * q * (1 - q), 0, 0],
+          ),
+        ),
         side = V.norm(V.cross([0, 0, 1], to)),
         up = V.cross(to, side),
         o = V.add(V.add(h, V.mul(up, 0.05)), V.mul(to, 0.02));

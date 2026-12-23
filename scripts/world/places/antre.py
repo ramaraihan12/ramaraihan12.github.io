@@ -119,8 +119,17 @@ def head(kind, y=0.0, z=0.0, hi=False):
     return a, b
 
 
+# elbow and palm from the hips up: a slip held in front of the chest, both hands on a desk, on a low counter, at ease
+ARMS = {
+    "slip": ((0.232, 0.06, 0.26), (0.07, 0.315, 0.268)),
+    "desk": ((0.232, 0.085, 0.27), (0.14, 0.40, 0.158)),
+    "low": ((0.234, 0.035, 0.24), (0.17, 0.30, -0.018)),
+    "ease": ((0.232, 0.03, 0.242), (0.205, 0.27, 0.05)),
+}
+
+
 def torso(z0, hi=False, arms="slip"):
-    """shirt and arms. z0: height of the hips. Hands hold a slip in front of the chest"""
+    """shirt and arms. z0: height of the hips"""
     SH = "#10d010"
     f = folds()
     s, k = sdf.Body(), sdf.Body()
@@ -132,7 +141,12 @@ def torso(z0, hi=False, arms="slip"):
             k.cap((x * 0.230, 0.05, z0 + 0.285), (x * 0.234, 0.07, z0 + 0.235), 0.036, 0.034, SKIN, 0.01).cap(
                 (x * 0.234, 0.07, z0 + 0.235), (x * 0.085, 0.285, z0 + 0.255), 0.034, 0.025, SKIN, 0.02
             ).ell((x * 0.070, 0.315, z0 + 0.268), (0.026, 0.042, 0.032), SKIN, 0.015)
-        else:  # a clerk, both hands on the desk
+        elif arms != "desk":
+            (ex, ey, ez), (hx, hy, hz) = ARMS[arms]
+            at = lambda t: (x * (ex + (hx - ex) * t), ey + (hy - ey) * t, z0 + ez + (hz - ez) * t)
+            s.cap((x * 0.175, -0.004, z0 + 0.485), at(0), 0.055, 0.050, SH, 0.03, f).cap(at(0), at(0.55), 0.048, 0.040, SH, 0.03, f)
+            k.cap(at(0.5), at(0.88), 0.028, 0.024, SKIN, 0.01).ell(at(1), (0.036, 0.052, 0.020) if arms == "low" else (0.026, 0.048, 0.034), SKIN, 0.015)
+        else:
             s.cap((x * 0.175, -0.004, z0 + 0.485), (x * 0.232, 0.085, z0 + 0.27), 0.055, 0.050, SH, 0.03, f)
             s.cap((x * 0.232, 0.085, z0 + 0.27), (x * 0.19, 0.25, z0 + 0.20), 0.048, 0.040, SH, 0.03, f)
             k.cap((x * 0.19, 0.24, z0 + 0.20), (x * 0.15, 0.36, z0 + 0.165), 0.028, 0.024, SKIN, 0.01).ell(
@@ -172,17 +186,18 @@ def standing():
     return [(s, 0), (a, 3), (g.mesh(0.019, 260), 0)] + out
 
 
-def clerk(kind, shirt, veil=None):
+def clerk(kind, shirt, veil=None, arms="desk"):
     """stands behind a desk, a little closer to the camera's eye: more triangles, baked light"""
-    s, a = torso(0.86, True, "desk")
+    s, a = torso(0.86, True, arms)
     g = sdf.Body().ell((0, 0, 0.88), (0.17, 0.128, 0.16), "#26323a", 0.04)
     for x in (-1, 1):
         g.cap((x * 0.080, 0, 0.86), (x * 0.085, -0.01, 0.10), 0.085, 0.055, "#26323a", 0.03).ell((x * 0.085, 0.05, 0.04), (0.045, 0.12, 0.045), "#14161a", 0.01)
     g = g.mesh(0.02, 620)
     f, h = head(kind, 0, 1.40, True)
     z = 0.86
+    e, p = ((x, y, z + v) for x, y, v in ARMS[arms])
     m = sdf.join(
-        s, a, g, f, h, rig=sdf.rig((0.175, -0.004, z + 0.485), (0.232, 0.085, z + 0.27), (0.14, 0.40, z + 0.158), waist=(0, 0, z), neck=(0, 0.0, 1.42))
+        s, a, g, f, h, rig=sdf.rig((0.175, -0.004, z + 0.485), e, p, waist=(0, 0, z), neck=(0, 0.0, 1.42))
     )
     for old, new in (("#10d010", shirt), ("#d01010", veil or shirt)):
         m[2][np.abs(m[2] - sdf.hexc(old)).sum(1) < 0.02] = sdf.hexc(new)
@@ -195,7 +210,7 @@ def someone(kind, shirt, trousers="#26323a", veil=None, sit=False, arms="slip", 
     L = [m for m, limb in (sitting() if sit else standing()) if limb != 3][1:]
     s, a = torso(z, hi, arms)
     L += [s, a, *head(kind, 0, z + 0.54 if not sit else 1.0, hi)]
-    e, h = ((0.232, 0.06, z + 0.26), (0.07, 0.315, z + 0.268)) if arms == "slip" else ((0.232, 0.085, z + 0.27), (0.14, 0.40, z + 0.158))
+    e, h = ((x, y, z + v) for x, y, v in ARMS[arms])
     legs = ((0.085, 0.02, 0.505), (0.105, 0.405, 0.51), (0.10, 0.415, 0.06)) if sit else ((0.08, 0, 0.88), (0.082, 0.015, 0.475), (0.08, -0.008, 0.085))
     m = sdf.join(*L, rig=sdf.rig((0.175, -0.004, z + 0.485), e, h, *legs, waist=(0, 0, z + 0.02), neck=(0, 0, z + 0.56 if not sit else 1.02), sit=sit))
     for old, new in (("#10d010", shirt), ("#1010d0", trousers), ("#d01010", veil or shirt)):
@@ -335,11 +350,19 @@ def build(K):
         K.tl((a_, -1.1, 2.96), (a_ + 1.25, -1.1, 2.96), "A")
         K.lbox(a_ - 0.06, a_ + 1.31, -1.16, -1.04, 2.965, 3.01, "enamel", "t", vc=True)
         K.light("A", (a_ + 0.62, -1.1, 2.9), 62, kind="AREA", size=(0.3, 1.3))
-    # the battery lamp: two small round eyes on a box
-    K.lbox(1.55, 1.90, BK, BK + 0.12, 2.62, 2.78, "clTop", "b", vc=True)
-    for x in (1.62, 1.83):
-        K.lathe((x, BK + 0.17, 2.80), [(0, 0), (0.06, 0.01), (0.075, 0.05), (0.06, 0.09), (0, 0.10)], "bulb", 10, em=5, es=9)
-    K.light("B", (1.73, BK + 0.9, 2.55), 26, 0.12)
+    # the emergency lamp, on its own battery: a box with two round heads, on the bare wall between the TV and the board of counter 2
+    eu, ez = 2.66, 2.44
+    K.lbox(eu - 0.23, eu + 0.23, BK, BK + 0.13, ez - 0.10, ez + 0.08, "clTop", "b", vc=True)
+    K.lbox(eu - 0.15, eu + 0.15, BK + 0.13, BK + 0.135, ez - 0.06, ez + 0.02, "clRed", "b", vc=True)
+    K.META["lamp"] = []
+    for x in (-0.15, 0.15):
+        h0, h1 = (eu + x, BK + 0.07, ez + 0.17), (eu + x * 1.35, BK + 0.22, ez + 0.12)
+        q = lambda t, h0=h0, h1=h1: tuple(i + (j - i) * t for i, j in zip(h0, h1))
+        K.tube((eu + x, BK + 0.065, ez + 0.07), h0, 0.018, "black", 6)
+        K.tube(h0, h1, 0.05, "black", 14, r2=0.105, caps=True, vc=True)
+        K.tube(q(0.9), q(1.12), 0.088, "bulb", 14, r2=0.07, caps=True, vc=True, em=5, es=9)
+        K.META["lamp"].append([round(v, 3) for v in q(1.2)])
+    K.light("B", (eu, BK + 0.62, ez), 15, 0.12)
     # a counter on each side. The clerk stands by the wall, the patient in the room
     K.META["desk"] = []
     for n, sgn, w in ((1, -1, U1), (2, 1, U0)):

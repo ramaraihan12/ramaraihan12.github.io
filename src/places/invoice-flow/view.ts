@@ -166,22 +166,45 @@ export const view: ViewModule = {
       flap = 0,
       sent = -1,
       hit = 9,
+      tug = 0,
       B = 0;
     const pan = (side: number, ang: number): V3 => [
       beam[0],
       beam[1] + side * 0.58 * Math.cos(ang),
       beam[2] - side * 0.58 * Math.sin(ang),
     ];
+    // his own small stamp: from the pad to the slips in front of him, twice, and back
+    const pad = a.stamp as V3,
+      slips = a.slips as V3,
+      small = c.part("stamp"),
+      grip: V3 = [0, 0, 0.1];
+    let held = false,
+      at: V3 = [...pad];
     clerk.habits([
+      () => {
+        const up = V.add(slips, V.add(grip, [0.01, 0, 0.13])),
+          on = V.add(slips, grip);
+        return [
+          { to: V.add(pad, grip), side: "R", hold: 0.12, look: pad, then: () => (held = true) },
+          { to: up, side: "R", hold: 0.05, look: slips },
+          { to: on, side: "R", hold: 0.16, pace: 1.3 },
+          { to: up, side: "R", hold: 0.05 },
+          { to: on, side: "R", hold: 0.16, pace: 1.3 },
+          { to: V.add(pad, grip), side: "R", hold: 0.15, look: pad, then: () => (held = false) },
+          { to: null, side: "R" },
+        ];
+      },
+      // straightens his glasses by the side, so the hand stays off his face
       () => [
-        { to: V.add(desk, [0.45, -0.3, -1.42]), side: "L", hold: 1.5, look: V.add(desk, [0.45, -0.3, -1.4]) },
-        { to: null, side: "L" },
-      ],
-      () => [
-        { to: () => V.add(clerk.mouth(), [0.02, 0.05, 0.06]), side: "R", hold: 0.8 },
+        { to: () => V.add(clerk.mouth(), [0.08, 0.13, 0.07]), side: "R", hold: 0.45 },
         { to: null, side: "R" },
       ],
     ]);
+    // a cut leaves him in the dark until he has the lantern going
+    let lit = false,
+      asked = false;
+    /** the hand needs this long to get to the cord, and the stamp waits for it */
+    const PULL = 0.42;
     const drips = Array.from({ length: c.reduced ? 0 : c.small ? 7 : 15 }, (_, i) => ({
       u: (i + 0.5 + Math.sin(i * 5.1) * 0.35) / 15,
       t: (i * 0.377) % 1,
@@ -202,7 +225,29 @@ export const view: ViewModule = {
           );
         }
         const p = c.power();
-        B += ((p.on || p.since < 1.5 ? 0 : 1) - B) * Math.min(1, dt * 1.6);
+        if (p.on) lit = asked = false;
+        else {
+          if (!asked) {
+            asked = true;
+            held = false;
+            if (p.since < 2.6)
+              clerk.do([
+                {
+                  to: V.add(a.flame, [0.09, 0.05, -0.05]),
+                  side: "L",
+                  hold: 0.35,
+                  look: a.flame,
+                  pace: 1.2,
+                  then: () => (lit = true),
+                },
+                { to: null, side: "L" },
+              ]);
+          }
+          if (p.since > 2.6 || c.reduced) lit = true;
+        }
+        B += ((lit ? 1 : 0) - B) * Math.min(1, dt * 3);
+        at = held ? V.sub(clerk.hand("R"), grip) : V.mix(at, pad, c.reduced ? 1 : Math.min(1, dt * 14));
+        small.put(at);
         page.self += ((p.on ? 0.8 : 0.34) - page.self) * Math.min(1, dt * 6);
         if (!s) return;
         // ---- where every invoice hangs
@@ -212,6 +257,10 @@ export const view: ViewModule = {
         let stamping: Seen | null = null,
           open = false,
           atSlot = 0;
+        // the next one waits its turn until the stamped sheet is on its way
+        const wait = s.invoices.some((i) => i.approvedAt !== null && i.approvedAt >= 0 && s.t - i.approvedAt < 0.55 + PULL)
+          ? 1
+          : 0;
         for (const i of s.invoices) {
           let v = seen.get(i.id);
           if (!v) {
@@ -227,14 +276,21 @@ export const view: ViewModule = {
           let y = w0[1];
           if (i.at === "reader") y = reader[1];
           else if (i.at === "checker") y = checker[1];
-          else if (i.at === "desk") y = desk[1] + (q > 0 ? 0.5 + q * 0.27 : 0);
+          else if (i.at === "desk") y = desk[1] + (q + wait > 0 ? 0.5 + (q + wait) * 0.27 : 0);
           if (i.approvedAt !== null) {
-            const e = i.approvedAt < 0 ? 9 : s.t - i.approvedAt;
+            const e = i.approvedAt < 0 ? 9 : s.t - i.approvedAt - PULL;
             if (!v.approved) {
               v.approved = 1;
-              hit = 0;
+              hit = -PULL;
+              held = false;
               clerk.do([
-                { to: cord, side: "L", pace: 3.2, hold: 0.25, look: V.add(desk, [0, 0, -0.4]) },
+                {
+                  to: () => [cord[0], cord[1], cord[2] - tug * 0.09],
+                  side: "L",
+                  pace: 1.6,
+                  hold: 0.45,
+                  look: V.add(desk, [0, 0, -0.4]),
+                },
                 { to: null, side: "L" },
               ]);
             }
@@ -420,10 +476,17 @@ export const view: ViewModule = {
         c.sprites.put([lp[0] - 0.08, lp[1], lp[2]], 0.36, lc, lv * 0.3);
         // ---- the big stamp
         hit += dt;
-        const down = c.reduced ? (hit < 0.5 ? 1 : 0) : hit < 0.26 ? ease(hit / 0.26) : 1 - ease(clamp((hit - 0.4) / 0.5));
+        const down = c.reduced
+          ? hit > 0 && hit < 0.5
+            ? 1
+            : 0
+          : hit < 0.26
+            ? ease(clamp(hit / 0.26))
+            : 1 - ease(clamp((hit - 0.4) / 0.5));
         press.put(hinge, 0, mix(1.32, 0.0, down));
-        seg(cord, [cord[0], cord[1], 2.9], 0.007, [0.7, 0.62, 0.45]);
-        S.box([cord[0], cord[1], cord[2] - 0.03 - (hit < 0.5 ? 0.09 : 0)], [0.04, 0.04, 0.07], [0.75, 0.08, 0.05], 0.1);
+        tug = c.reduced ? 0 : ease(clamp((hit + 0.02) / 0.2)) * (1 - ease(clamp((hit - 0.32) / 0.3)));
+        seg([cord[0], cord[1], cord[2] - tug * 0.09], [cord[0], cord[1], 2.9], 0.007, [0.7, 0.62, 0.45]);
+        S.box([cord[0], cord[1], cord[2] - 0.02 - tug * 0.09], [0.04, 0.04, 0.07], [0.75, 0.08, 0.05], 0.1);
         // ---- the barrier lifts for a stamped one only
         bar += ((open || (stamping && hit > 0.4) ? 1 : 0) - bar) * (c.reduced ? 1 : Math.min(1, dt * 13));
         const an = bar * 1.45;
@@ -455,7 +518,7 @@ export const view: ViewModule = {
             ? 1
             : 0,
       lamps: () => [
-        [B > 0.5 ? V.add(a.flame, [-0.3, 0.2, 0.25]) : [4.2, 36.25, 2.6], B > 0.5 ? [1.5, 0.85, 0.35] : [2.5, 1.75, 1.05]],
+        [B > 0.5 ? V.add(a.flame, [-0.4, 0.1, 0.35]) : [4.2, 36.25, 2.6], B > 0.5 ? [0.85, 0.48, 0.2] : [2.5, 1.75, 1.05]],
         [
           [4.0, 38.9, 2.5],
           [2.2, 1.55, 0.95],

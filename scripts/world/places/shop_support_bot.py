@@ -49,11 +49,9 @@ def folk(top="#c9b98c", low="#2c3444", head="hair", hcol="#1b1714", RA=((0.235, 
         for q in (-1.4, -0.45, 0.45, 1.4):
             k.cap(p + f * 0.028 + sd * q * 0.015, p + f * 0.075 + sd * q * 0.016 - (0, 0, 0.010), 0.0095, 0.0082, skin, 0.006)
         k.cap(p - sd * x * 0.028, p + f * 0.036 - sd * x * 0.042, 0.011, 0.009, skin, 0.008)
-    if apron:
-        g.ell((0, 0.018, 1.10), (W * 0.86, 0.110 * girth, 0.24), apron, 0.03, fd).ell((0, 0.022, 0.80), (0.158 * girth, 0.132, 0.24), apron, 0.04, fd)
-        for x in (-1, 1):
-            s.cap((x * 0.055, 0.060, 1.395), (x * 0.085, 0.104, 1.27), 0.010, 0.012, apron, 0.004)
     L = shade(low)
+    if apron and not legs:
+        g.ell((0, 0, 0.78), (0.155, 0.118, 0.24), L, 0.04, fd)
     if legs:
         g.ell((0, -0.004, 0.86), (0.158, 0.120, 0.12), L, 0.04, fd)
         for x in (-1, 1):
@@ -84,7 +82,40 @@ def folk(top="#c9b98c", low="#2c3444", head="hair", hcol="#1b1714", RA=((0.235, 
     ms += [s.mesh(0.0145, int(1600 * lod)), k.mesh(0.0078, int(1900 * lod)), h.mesh(0.0072, int(2500 * lod))] + ([g.mesh(0.0165, int(1000 * lod))] if legs or apron else [])
     J = lambda a: dict(elbow=tuple(a[0]), hand=tuple(a[1]))
     leg = ((0.082, 0, 0.84), (0.092, 0.018, 0.48), (0.098, -0.008, 0.09)) if legs else (None,) * 3
-    return join(*ms, rig=sdf.rig((0.168, -0.004, 1.335), None, None, *leg, L=J(LA), R=J(RA), waist=(0, 0, 0.93)))
+    m = join(*ms, rig=sdf.rig((0.168, -0.004, 1.335), None, None, *leg, L=J(LA), R=J(RA), waist=(0, 0, 0.93)))
+    return cut_apron(m, apron, W, girth) if apron else m
+
+
+def cut_apron(m, col, W, girth):
+    """a bib apron cut from flat cloth and laid on the shirt, a finger thick, so its edges are clean lines"""
+    ells = [((0, 1.17), (W, 0.108 * girth, 0.23)), ((0.004, 0.99), (0.150 * girth, 0.112 * girth, 0.15)), ((0.004, 0.90), (0.166 * girth, 0.124 * girth, 0.085))]
+
+    def skin(a, z, out):
+        r = 0
+        for (cy, cz), (rx, ry, rz) in ells:
+            f = max(0.0, 1 - ((z - cz) / rz) ** 2) ** 0.5
+            r = max(r, f / math.hypot(math.sin(a) / rx, math.cos(a) / ry) if f else 0)
+        return (math.sin(a) * (r + out), math.cos(a) * (r + out) + 0.003, z)
+
+    zs = [1.290, 1.24, 1.19, 1.145, 1.115, 1.085, 1.04, 0.99, 0.94, 0.89, 0.84]
+    wide = [0.54, 0.57, 0.60, 0.66, 0.86, 1.16, 1.22, 1.24, 1.25, 1.25, 1.25]
+    n, V = 12, []
+    for z, w in zip(zs, wide):
+        for i in range(-1, n + 2):  # the outermost ones turn in to the shirt
+            V.append(skin(w * (min(max(i, 0), n) / n * 2 - 1), z, 0.017 if 0 <= i <= n else 0.0))
+    V = [skin(0.54 * (min(max(i, 0), n) / n * 2 - 1), 1.291, 0.0) for i in range(-1, n + 2)] + V
+    q = n + 3
+    F = [t for j in range(len(zs)) for i in range(q - 1) for a in [j * q + i] for t in ((a, a + q, a + 1), (a + 1, a + q, a + q + 1))]
+    V, F = np.array(V, float), np.array(F)
+    c = hexc(col) * (1 + 0.05 * np.sin(V[:, 0] * 38 + V[:, 2] * 9))[:, None]
+    e = V[F[len(F) // 2]]
+    if np.cross(e[1] - e[0], e[2] - e[0])[1] < 0:
+        F = F[:, ::-1]
+    t = np.clip((V[:, 2] - 0.83) / 0.26, 0, 1)
+    J = np.c_[np.ones(len(V)), np.zeros(len(V)), np.round(t * t * (3 - 2 * t) * 255)].astype(int)
+    o = type(m)((np.concatenate([m[0], V]), np.concatenate([m[1], F + len(m[0])]), np.concatenate([m[2], c])))
+    o.rig, o.skull, o.J = m.rig, m.skull, np.concatenate([m.J, J])
+    return o
 
 
 def tegel():
@@ -376,7 +407,7 @@ def build(K):
     lamp(K, 4.55, -0.95, 2.34, top - 0.12, "A", 20, 4)
     lamp(K, 6.45, -1.05, 2.40, top - 0.12, "A", 20, 4)
     K.light("A", (4.05, -2.0, 2.85), 34, kind="AREA", size=(0.3, 2.2))
-    lamp(K, 2.30, -1.28, 2.16, top - 0.12, "B", 21, 5, 0.21, "wallKrem")
+    lamp(K, 2.30, -1.28, 2.16, top - 0.12, "B", 12, 5, 0.21, "wallKrem")
     # people
     K.mesh(folk("#2a6b6e", "#3a2a20", "hijab", "#8a3f58", apron="#d9c396", legs=False, lip="#94594c",
                 RA=((0.235, 0.05, 1.12), (0.13, 0.30, 1.10)), LA=((-0.235, 0.05, 1.12), (-0.16, 0.30, 1.09))), (*pw, 0.14), -0.42, 0.95, gloss=0.7, name="mbak")  # fmt: skip

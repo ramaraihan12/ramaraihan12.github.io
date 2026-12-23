@@ -157,8 +157,8 @@ def build(K):
     for u in (t0 + 0.07, t1 - 0.07):
         for d in (0.05, 0.55):
             K.tube((u, d, 0.13), (u, d, tz - 0.05), 0.028, "woodD", 6)
-    mx, my = 4.42, 0.32
-    o = turned(K, mx, my, 0.18)
+    mx, my = 4.50, 0.24  # its keys face the wall: he works behind the table, looking out
+    o = turned(K, mx, my, math.pi - 0.12)
     K.lbox(-0.19, 0.19, -0.16, 0.18, tz, tz + 0.05, "g4", "u", vc=True, col="#1f4f57")
     K.quad((-0.19, 0.18, tz + 0.05), (0.19, 0.18, tz + 0.05), (0.17, 0.00, tz + 0.125), (-0.17, 0.00, tz + 0.125), "g4", vc=True, col="#26626b")
     K.lbox(-0.17, 0.17, -0.16, 0.0, tz + 0.05, tz + 0.125, "g4", "u", vc=True, col="#1f4f57")
@@ -168,7 +168,7 @@ def build(K):
             K.lbox(x - 0.013, x + 0.013, y - 0.013, y + 0.013, tz + 0.055 + r * 0.019, tz + 0.074 + r * 0.019, "g4", "blru", vc=True, col="#f3e6c8")
     K.tube((-0.235, -0.09, tz + 0.150), (0.235, -0.09, tz + 0.150), 0.026, "black", 8, caps=True)
     K.META["roll"] = K.pt(0, -0.085, tz + 0.165)
-    K.META["keys"] = [K.pt(-0.09, 0.13, tz + 0.10), K.pt(0.09, 0.13, tz + 0.10)]
+    K.META["keys"] = [K.pt(0.09, 0.13, tz + 0.10), K.pt(-0.09, 0.13, tz + 0.10)]
     K.tf = o
     K.META["perch"] = [K.pt(5.02, 0.50, tz), K.pt(5.36, 0.46, tz), K.pt(5.68, 0.50, tz)]
     K.META["cup"] = K.pt(4.78, 0.14, tz + 0.09)
@@ -214,7 +214,8 @@ def build(K):
         x, y = 5.10 + r * math.cos(a), min(0.93, 0.80 + r * 0.5 * math.sin(a))
         K.quad((x, y, 0.137), (x + 0.014, y, 0.137), (x + 0.014, y + 0.014, 0.137), (x, y + 0.014, 0.137), "jagung", vc=True)
     K.META["ground"] = [K.pt(4.72, 0.82, 0.13), K.pt(1.15, -0.60, 3.59)]
-    K.META["type"] = K.pt(3.74, 0.70, 0.13)
+    K.META["type"] = K.pt(4.50, -0.24, 0.13)
+    K.META["corner"] = K.pt(3.62, -0.24, 0.13)
     K.META["bin"] = K.pt(2.62, 0.92, 0.32)
     H.bucket(K, 2.62, 0.92, "g3", 0.1)
     # the keeper

@@ -210,7 +210,7 @@ def build(K):
         K.META["laptops"].append(dict(lid=[K.pt(*P(x, 0.527, z)) for x, z in ((0.155, 0.245), (-0.155, 0.245), (-0.155, 0.445), (0.155, 0.445))], keys=[round(v, 3) for v in P(0.0, 0.40, 0.25)]))
         q = P(0.0, 0.42, 0.42)
         K.light("B", q, 3.2, r=0.08)
-    K.mesh(antre.someone("bun", "#e6d3a2", "#4a2417"), (1.84, -2.08, FL), -0.3, 1.0, name="guru")
+    K.mesh(antre.someone("bun", "#e6d3a2", "#4a2417", arms="ease"), (1.84, -2.08, FL), -0.3, 1.0, name="guru")
     # ---------------- the internet: a mast on the eave, a cable down to a box under it
     mu = 7.22
     K.tube((mu, 0.92, 3.36), (mu, 0.92, 5.0), 0.028, "steel", 6)

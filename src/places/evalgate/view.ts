@@ -146,6 +146,9 @@ export const view: ViewModule = {
     const [pu, pd, pz] = a.pivot as V3,
       ARM = 2.46;
     let ang = UP,
+      // the lever is geared to the arm: it goes along without the bounce
+      lever = UP,
+      pull = 0,
       spin = 0,
       slam = 9,
       gate = "",
@@ -154,63 +157,39 @@ export const view: ViewModule = {
       prId = -1,
       turnNo = 0,
       worse = 0;
-    // ---- the man at the lever, and the cat
+    // ---- the man at the lever, and the cat. He holds it with the hand on the hut's side and waves people on with the other
     const guard = c.person("guard"),
       [lu, ld, lz] = a.lever as V3,
       knob = (): V3 => {
-        const q = mix(0.42, -0.5, clamp(ang / UP));
+        const q = mix(0.05, -0.5, clamp(lever / UP));
         return at(lu, ld + Math.sin(q) * 0.56, lz + Math.cos(q) * 0.56);
       },
       road = at(8.5, 2.6, 1.3),
-      palm = at(3.5, 0.4, 1.5),
-      inThere = at(3.85, 0.16, 1.28);
+      palm = at(3.46, 0.36, 1.52),
+      inThere = at(3.7, 0.16, 1.34),
+      /** the lever, a hand's width under the knob */
+      rod = (): V3 => V.mix(at(lu, ld, lz), knob(), 0.72);
     let men: Man[] = [];
     const front = (): V3 => {
       const m = men[men.length - 1];
       return m ? at(m.u, m.d, 1.5) : road;
     };
-    guard.reach(knob, "R");
+    guard.room = { x: [-0.06, 0.12], y: [-0.12, 0.12] };
+    guard.reach(knob, "L");
     guard.habits([
       () => [
-        {
-          to: () => V.add(guard.mouth(), [0.03, 0.06, 0.17]),
-          side: "L",
-          look: road,
-          hold: 1.6,
-        },
-        { to: null, side: "L" },
+        { to: () => V.add(guard.mouth(), [0.05, 0.06, 0.17]), side: "R", look: road, hold: 1.6 },
+        { to: null, side: "R" },
       ],
       () => [
-        {
-          to: () => V.add(guard.mouth(), [0.02, 0.02, -0.05]),
-          side: "L",
-          look: at(6, 1, 3.6),
-          hold: 1.8,
-        },
-        { to: null, side: "L" },
+        { to: () => V.add(guard.mouth(), [0.02, 0.02, -0.05]), side: "R", look: at(6, 1, 3.6), hold: 1.8 },
+        { to: null, side: "R" },
       ],
       () => [
-        {
-          to: V.add(knob(), [0.02, 0.1, -0.05]),
-          side: "L",
-          look: knob,
-          hold: 0.3,
-        },
-        {
-          to: V.add(knob(), [0.02, 0.14, -0.2]),
-          side: "L",
-          look: knob,
-          hold: 0.3,
-        },
-        {
-          to: V.add(knob(), [0.02, 0.1, -0.05]),
-          side: "L",
-          look: knob,
-          hold: 0.2,
-        },
-        { to: null, side: "L" },
+        { to: rod, side: "R", look: knob, hold: 2.2 },
+        { to: null, side: "R" },
       ],
-      () => [{ to: null, side: "L", look: at(7.45, 1.2, 0.3), hold: 1.8 }],
+      () => [{ to: null, side: "R", look: at(7.45, 1.2, 0.3), hold: 1.8 }],
     ]);
     const turn = (from: number, to: number, q: number) => from + (((((to - from) % 6.28318) + 9.42478) % 6.28318) - 3.14159) * q;
     const walk = (m: Man, dt: number, t: number) => {
@@ -346,24 +325,24 @@ export const view: ViewModule = {
           if (before) {
             if (gate === "waiting") {
               guard.do([
-                { to: palm, side: "L", look: front, pace: 1.8, hold: 1.4 },
-                { to: null, side: "L", look: at(6, 1.2, 3.6), hold: 1.8 },
+                { to: palm, side: "R", look: front, pace: 1.3, hold: 1.4 },
+                { to: null, side: "R", look: at(6, 1.2, 3.6), hold: 1.8 },
               ]);
               worse = 0;
             } else if (gate === "shut") {
               slam = 9;
               guard.do([
-                { to: palm, side: "L", look: front, pace: 2.6, hold: 2.6 },
-                { to: null, side: "L", look: front, hold: 1.2 },
+                { to: palm, side: "R", look: front, pace: 1.7, hold: 2.6 },
+                { to: null, side: "R", look: front, hold: 1.2 },
               ]);
             } else {
               c.sound.play("arrive");
               guard.do([
-                { to: palm, side: "L", look: front, pace: 2.2, hold: 0.1 },
-                { to: inThere, side: "L", look: front, pace: 1.6, hold: 0.7 },
-                { to: palm, side: "L", look: front, pace: 1.6, hold: 0.1 },
-                { to: inThere, side: "L", look: front, pace: 1.6, hold: 0.5 },
-                { to: null, side: "L" },
+                { to: palm, side: "R", look: front, pace: 1.4, hold: 0.1 },
+                { to: inThere, side: "R", look: front, pace: 1.1, hold: 0.5 },
+                { to: palm, side: "R", look: front, pace: 1.1, hold: 0.05 },
+                { to: inThere, side: "R", look: front, pace: 1.1, hold: 0.5 },
+                { to: null, side: "R" },
               ]);
             }
           }
@@ -386,6 +365,11 @@ export const view: ViewModule = {
           const goal = gate === "open" ? UP : HALF + 0.02 * Math.sin(t * 2.2);
           spin += ((goal - ang) * 46 - spin * 8.5) * dt;
           ang += spin * dt;
+        }
+        if (c.reduced) lever = ang;
+        else {
+          pull += ((ang - lever) * 64 - pull * 16) * dt;
+          lever += pull * dt;
         }
         const beat = c.reduced ? 1 : 0.5 + 0.5 * Math.sin(t * 9),
           loud = gate === "shut" ? (slam < 5 ? 0.55 + 0.45 * beat : 0.6) : 0;
@@ -441,7 +425,9 @@ export const view: ViewModule = {
             dz: number;
             d: number;
           },
-          pw = on * 0.75 + 0.25,
+          // no street power, no board. Only the red lamps on the arm have a battery
+          pw = on,
+          dead = (k: V3): V3 => V.mix(OFF, k, 0.12 + 0.88 * pw),
           told = s.compare !== null;
         if (told && s.compare!.worse && !worse) {
           worse = s.t;
@@ -457,13 +443,13 @@ export const view: ViewModule = {
             right = lost ? q < 0 : told ? k.head : k.base;
           let col = OFF,
             e = 0.12;
-          if (fresh) [col, e] = [WHITE, 5];
+          if (fresh) [col, e] = [WHITE, 5 * pw];
           else if (right) [col, e] = [GREEN, (won ? 3.4 : 2.3) * pw];
           else if (lost) [col, e] = [RED, (q < 0.25 ? 7 : 0.95) * pw];
-          disc(o2, 0.075, col, e);
+          disc(o2, 0.075, dead(col), e);
           if (right || fresh || lost)
             c.sprites.put(V.add(o2, stage.dir(0, 0.03, 0)), q < 0.25 ? 0.42 : fresh ? 0.3 : 0.17, col, (q < 0.25 ? 1 : 0.5) * pw);
-          if (lost && q > 0 && q < 0.7)
+          if (lost && q > 0 && q < 0.7 && on > 0.5)
             for (let j = 0; j < 2; j++) {
               const h = ((i * 13 + j * 29) % 17) / 17;
               S.box(
@@ -482,14 +468,14 @@ export const view: ViewModule = {
           },
           two = (v: number) => String(v).padStart(2, "0"),
           less = told && s.head.right < s.base.right;
-        stage.digits(two(s.base.right), at(C.u, C.d, C.before), E, Z, 0.3, WHITE, 2 * pw, 0.16, 0.34);
+        stage.digits(two(s.base.right), at(C.u, C.d, C.before), E, Z, 0.3, dead(WHITE), 2 * pw, 0.16, 0.34);
         stage.digits(
           two(s.head.right),
           at(C.u, C.d, C.after),
           E,
           Z,
           0.3,
-          less ? RED : GREEN,
+          dead(less ? RED : GREEN),
           2.6 * pw * (less && slam < 5 ? 0.6 + 0.8 * beat : 1),
           0.16,
           0.34,
@@ -499,10 +485,15 @@ export const view: ViewModule = {
           run = c.reduced ? 1 : Math.sin(t * 8) > 0 ? 1 : 0.15,
           unit = s.pr.unitTests === "green",
           col = gate === "shut" ? RED : gate === "open" ? GREEN : AMBER;
-        disc(at(...ua), 0.16, unit ? GREEN : AMBER, unit ? 2.6 : 2.4 * run);
-        disc(at(...an), 0.16, col, gate === "waiting" ? 2.4 * run : gate === "shut" ? 1.7 : 2.6);
-        c.sprites.put(at(ua[0], ua[1] + 0.1, ua[2]), 0.4, unit ? GREEN : AMBER, unit ? 0.45 : 0.4 * run);
-        c.sprites.put(at(an[0], an[1] + 0.1, an[2]), gate === "shut" ? 0.75 : 0.4, col, gate === "waiting" ? 0.4 * run : 0.6);
+        disc(at(...ua), 0.16, dead(unit ? GREEN : AMBER), (unit ? 2.6 : 2.4 * run) * pw + 0.02);
+        disc(at(...an), 0.16, dead(col), (gate === "waiting" ? 2.4 * run : gate === "shut" ? 1.7 : 2.6) * pw + 0.02);
+        c.sprites.put(at(ua[0], ua[1] + 0.1, ua[2]), 0.4, unit ? GREEN : AMBER, (unit ? 0.45 : 0.4 * run) * pw);
+        c.sprites.put(
+          at(an[0], an[1] + 0.1, an[2]),
+          gate === "shut" ? 0.75 : 0.4,
+          col,
+          (gate === "waiting" ? 0.4 * run : 0.6) * pw,
+        );
         const chars = Math.round((s.comment?.text.length ?? 0) * (c.reduced ? 1 : (s.comment?.p ?? 0))),
           key = `${s.pr.id}${s.pr.step === "done"}${gate}${Math.floor(chars / 2)}`;
         if (key !== noted) {
@@ -523,7 +514,7 @@ export const view: ViewModule = {
             );
           }
       },
-      light: (ch) => (ch === "B" ? alarm : on),
+      light: (ch) => (ch === "B" ? alarm * mix(0.6, 1, on) : on),
       lamps: () => [
         [at(6.35, 2.2, 2.7), V.add(V.mul([1.1, 0.85, 0.5], on), [alarm * 1.6, 0, 0])],
         [at(2.8, 1.1, 2.3), V.mul([0.9, 0.7, 0.42], on)],

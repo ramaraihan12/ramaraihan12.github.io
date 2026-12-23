@@ -248,24 +248,31 @@ export const view: ViewModule = {
 
     // he ticks things off on his board, and follows whatever is moving
     const man = c.person("keeper"),
-      pen = man.hand("R"),
+      pen = V.sub(man.hand("R"), man.hand("L")),
       tick = (n: number) =>
         Array.from({ length: n }, (_, i) => ({
-          to: [
-            pen[0] + (i % 2 ? 0.02 : -0.01),
-            pen[1] + (i % 2 ? 0.05 : -0.03),
-            pen[2] + (i % 2 ? -0.01 : 0.03),
-          ] as V3,
+          // on the board, wherever he has carried it
+          to: () =>
+            V.add(man.hand("L"), [
+              pen[0] + (i % 2 ? 0.02 : -0.01),
+              pen[1] + (i % 2 ? 0.05 : -0.03),
+              pen[2] + (i % 2 ? -0.01 : 0.03),
+            ]),
           side: "R" as const,
           hold: 0.12,
           pace: 1.6,
         }));
     // idle, he moves the red one along on his trolley and counts it again
-    const red = c.part("red"),
+    const clip = c.part("clipboard"),
+      red = c.part("red"),
       stand = a.trolley as [V3, V3],
-      GRIP = 0.34;
+      // by the ring on top: lower than that he can't reach without kneeling
+      GRIP = 0.43;
     let where = 0,
-      held = false;
+      held = false,
+      had = false,
+      slack: V3 = [0, 0, 0],
+      redAt = stand[0];
     const grip = (i: number): V3 => V.add(stand[i], [0, 0, GRIP]);
     man.habits([
       () => [...tick(3), { to: null, side: "R" }],
@@ -290,6 +297,7 @@ export const view: ViewModule = {
               where = to;
             },
           },
+          { to: null, side: "R", go: null },
           ...tick(2),
           { to: null, side: "R" },
         ];
@@ -399,12 +407,18 @@ export const view: ViewModule = {
             0.03,
           );
         }
+        // his board is in his left hand, and goes where that goes
+        clip.bones.set(man.bones.subarray(80, 96));
         const palm = held ? man.hand("R") : null;
-        red.put(
-          palm
-            ? [palm[0], palm[1], Math.max(palm[2] - GRIP, stand[0][2])]
-            : stand[where],
-        );
+        const spot: V3 = palm
+          ? [palm[0], palm[1], Math.max(palm[2] - GRIP, stand[0][2])]
+          : stand[where];
+        // taken and let go without a jump: what's left between the two runs out in a moment
+        if (held !== had) slack = V.sub(redAt, spot);
+        had = held;
+        slack = V.mul(slack, Math.exp(-dt * 9));
+        redAt = V.add(spot, slack);
+        red.put(redAt);
         if (!s) return;
         let plate = 0,
           clamped = 0;

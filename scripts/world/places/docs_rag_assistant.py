@@ -164,7 +164,8 @@ def build(K):
     K.patch(G, "dcGreen", vc=True, smooth=True, gloss=0.7)
     K.patch([[(p[0], p[1], p[2] - 0.008) for p in r] for r in G[::-1]], "enamel", vc=True, smooth=True)
     K.META["lamp"] = [round(v, 3) for v in (su, 0.12, lz + 0.005)]
-    K.light("B", (su, 0.16, lz - 0.05), 60, kind="AREA", size=(0.16, 1.1))
+    # behind the edge of the counter top, so the goods under it stay dark when only this lamp burns
+    K.light("B", (su, 0.04, lz - 0.05), 60, kind="AREA", size=(0.10, 1.1))
     # where the answer is typed: a clipboard on its own rest
     au, aw, ah = 1.36, 1.10, 0.86
     A = lambda x, y, o=0.0: (au + x, -0.02 - y * s + o * c, 1.06 + y * c + o * s)
@@ -198,7 +199,7 @@ def build(K):
     for u in (1.25, 2.95, 4.85):
         K.light("A", (u, -0.70, 2.72), 34, r=0.16)
     # the man who runs it, and a customer in from the rain
-    K.mesh(antre.clerk("short", "#7a2a1c"), (4.42, -0.86, FL), 0.25, 1.0, name="mas")
+    K.mesh(antre.clerk("short", "#7a2a1c", arms="low"), (4.28, -0.72, FL), 0.1, 1.0, name="mas")
     K.mesh(antre.someone("hijab", "#d9d2bf", "#3a4560", "#7c3f63"), (0.46, 0.78, 0.1), -2.55, 0.97, name="asker")
     K.META["asker"] = [round(v, 3) for v in (0.46 - math.sin(-2.55) * 0.36, 0.78 + math.cos(-2.55) * 0.36, 1.24)]
     # out front: a rack of rolled paper, pots, the corner by the pole

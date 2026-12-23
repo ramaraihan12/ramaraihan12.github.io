@@ -274,7 +274,7 @@ export const view: ViewModule = {
       hub = a.reel as V3,
       reel = c.part("reel"),
       cutter = c.person("cutter"),
-      floorX = 4.7 + 1.12, // behind the bench
+      floorX = 4.7 + 0.92, // up against the bench
       lens = [0];
     for (let i = 1; i < path.length; i++) lens.push(lens[i - 1] + V.len(V.sub(path[i], path[i - 1])));
     const LEN = lens[lens.length - 1],
@@ -461,15 +461,25 @@ export const view: ViewModule = {
       put = new Set<number>(),
       cut = new Set<number>();
     const idx = (q: Clip) => clamp(Math.round(((q.start + q.end) / 2) * N - 0.5), 1, N - 2);
+    // she stands beside a frame, never behind it, and holds the rod it sits on
+    const tend = (k: number) => {
+      const q = stands[k];
+      cutter.do([
+        { to: V.add(q, [0.02, -0.03, -0.25]), side: "R", pace: 1.5, hold: 0.7, look: q, go: [floorX, q[1] - 0.42, 0] },
+        { to: null, side: "R", go: null },
+      ]);
+    };
+    let lit = false,
+      asked = false;
     cutter.habits([
-      // squares up the offcuts, runs the tape through her fingers, looks along the film
+      // puts the scissors straight, thinks with a hand at her chin, looks along the film
       () => [
-        { to: V.add(bench, [0, 0.12, 0.05]), side: "R", hold: 0.4, look: bench },
-        { to: V.add(bench, [0, -0.02, 0.05]), side: "R", hold: 0.3, pace: 1.4 },
+        { to: bench, side: "R", hold: 0.4, look: bench },
+        { to: V.add(bench, [0.02, -0.1, 0]), side: "R", hold: 0.3 },
         { to: null, side: "R" },
       ],
       () => [
-        { to: () => V.add(cutter.mouth(), [-0.1, -0.05, -0.3]), side: "L", hold: 0.9 },
+        { to: () => V.add(cutter.mouth(), [0, -0.03, -0.09]), side: "L", hold: 1.1 },
         { to: null, side: "L" },
       ],
       () => [{ to: null, look: on(LEN * 0.4).p, hold: 1.2 }],
@@ -479,7 +489,22 @@ export const view: ViewModule = {
         now = t;
         const s = st(),
           pw = c.power();
-        B += ((pw.on || pw.since < 1.2 ? 0 : 1) - B) * Math.min(1, dt * 1.8);
+        // after a cut it stays dark until she has the pressure lamp going
+        if (pw.on) lit = asked = false;
+        else {
+          if (!asked) {
+            asked = true;
+            if (pw.since < 3) {
+              const v = V.add(a.lampB, [0.02, -0.08, -0.11]);
+              cutter.do([
+                { to: v, side: "R", hold: 0.4, pace: 1.5, look: a.lampB, go: [floorX, v[1] - 0.36, 0], then: () => (lit = true) },
+                { to: null, side: "R", go: null },
+              ]);
+            }
+          }
+          if (pw.since > 3 || c.reduced) lit = true;
+        }
+        B += ((lit ? 1 : 0) - B) * Math.min(1, dt * 3);
         glow += ((pw.on ? 1 : 0.13) - glow) * Math.min(1, dt * 7);
         if (!s) return;
         if (s.video.id !== vid) {
@@ -587,17 +612,8 @@ export const view: ViewModule = {
           if (!cut.has(q.id)) {
             cut.add(q.id);
             c.sound.play("cut");
-            cutter.do([
-              {
-                to: V.add(stand, [0.02, 0.1, -0.28]),
-                side: "R",
-                pace: 2,
-                hold: 0.55,
-                look: stand,
-                go: [floorX, stand[1] - 0.4, 0],
-              },
-              ...(k === s.clips.length - 1 ? [{ to: null, side: "R" as const, go: null }] : []),
-            ]);
+            // one job at a time: the frame nearest to her now, the last one when the words go on
+            if (k === 1) tend(1);
           }
           const wide = 0.62,
             tall = 0.35;
@@ -729,18 +745,7 @@ export const view: ViewModule = {
         }
         if (s.step !== step) {
           step = s.step;
-          if (step === "subtitles")
-            cutter.do([
-              ...stands.map((q) => ({
-                to: V.add(q, [0.02, 0.05, -0.2]) as V3,
-                side: "R" as const,
-                pace: 2.2,
-                hold: 0.12,
-                look: q,
-                go: [floorX, q[1] - 0.4, 0] as V3,
-              })),
-              { to: null, side: "R" as const, go: null },
-            ]);
+          if (step === "subtitles") tend(2);
         }
         if (B > 0.05) c.sprites.put(a.lampB, 0.4, [1, 0.8, 0.5], 0.9 * B);
       },

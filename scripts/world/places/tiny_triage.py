@@ -260,6 +260,8 @@ def build(K):
     # the way in: two brass rails from the left
     for d in (-0.34, -0.22):
         K.tube((a + 0.12, d, zm - 0.06), (C - 0.23, d, zm - 0.06), 0.008, "brass", 5)
+    for u in (a + 0.12, a + 0.24):  # and a short chute out to the street, where a slip is handed in
+        K.tube((u, 0.16, zm - 0.02), (u, -0.28, zm - 0.06), 0.008, "brass", 5)
     for u in (a + 0.16, C - 0.42):
         K.tube((u, -0.28, zm - 0.06), (u, -0.28, zd + 0.40), 0.010, "brass", 5)
         K.tube((u, -0.35, zm - 0.06), (u, -0.21, zm - 0.06), 0.009, "brass", 5)
@@ -311,7 +313,7 @@ def build(K):
         for x in (-1, 1):
             K.lathe((up + x * (w - 0.04), dp + 0.05, z + 0.025), [(0.024, 0), (0.028, 0.02), (0.018, 0.035), (0.024, 0.05), (0, 0.065)], "ttTrim", 8)
     # ---- the keeper, the cat, the little garden
-    K.mesh(keeper(), (1.80, F + 0.60, 0.10), -1.22, 1.0, name="keeper")
+    K.mesh(keeper(), (1.98, F + 0.52, 0.10), -1.22, 1.0, name="keeper")
     K.mesh(sdf.cat("#8f8a84", "#e8e2d6", sit=True), (5.92, 0.98, 0.10), 0.35, 1.1, name="cat")
     for i in range(23):  # a fence as high as your shin
         u = 0.18 + i * 0.105
@@ -333,6 +335,7 @@ def build(K):
         drawer=[K.pt(C + u, -0.07, zd - 0.005) for u in DU],
         slides=[[K.pt(C + p[0], ax, p[1] + 0.05) for p in [slide(du, t) for t in [q / 7 for q in range(8)]]] for du in DU],
         rail=[K.pt(a + 0.16, ax, zm + 0.01), K.pt(C - 0.25, ax, zm + 0.01)],
+        feed=K.pt(a + 0.18, 0.17, zm + 0.02),
         core=K.pt(C, -0.215, zm),
         port=K.pt(C, F + 0.02, zp),
         socket=K.pt(us, F + 0.12, zp),

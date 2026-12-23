@@ -83,6 +83,8 @@ export function createWorld(o: WorldOptions): World {
   let power = true,
     /** when the motorbike last came along on purpose */
     met = -99,
+    /** how much faster it goes when it has to be out of the way */
+    rush = 0,
     /** a cut to somewhere far, and how fast the camera is going */
     blink = 0,
     speed = 0,
@@ -389,7 +391,9 @@ export function createWorld(o: WorldOptions): World {
     r.meta.places.forEach((m: any, i: number) => i < PROJECTS.length && wire(i, m.signs));
   }
   /** Nobody pays for places they don't walk to: at the gate the street stays as it is until somebody moves. */
-  let stirred = false;
+  let stirred = false,
+    /** except the first place: once the gate stands and the browser has nothing else to do, a phone fetches that one too */
+    calm = false;
   /** how far on places are built, and how far back the ones you've passed are kept (metres, from the end of the plot):
    *  walking up the street, and walking back */
   const REACH = small
@@ -447,8 +451,13 @@ export function createWorld(o: WorldOptions): World {
   /** the street around you, nearest first: a few at a time, so one is on its way while another is being built */
   async function rest(my: number) {
     let busy = 0;
+    setTimeout(() => {
+      const go = () => (calm = true);
+      if ("requestIdleCallback" in window) requestIdleCallback(go, { timeout: 2500 });
+      else go();
+    }, 1000);
     while (!dead && my === gen) {
-      const want = stirred || pos > 0 || target > 0 ? ahead().filter((i) => !loading.has(i)) : [];
+      const want = (stirred || pos > 0 || target > 0 ? ahead() : calm ? [0] : []).filter((i) => !loading.has(i));
       const blurry = chunks.find((c) => c.half && stirred);
       if (blurry && !want.length && !busy) await sharpen(blurry);
       for (const i of want.slice(0, Math.max(0, Math.min(3 - busy, MOST - loading.size)))) {
@@ -821,28 +830,40 @@ export function createWorld(o: WorldOptions): World {
     if (asking > 0.05 && far?.spots)
       for (let i = 0; i < 51; i++)
         if (ask[i] > 0.4) sprites.put(far.spots[i], 8 * ask[i], [1, 0.66, 0.3], 0.3 * asking * ask[i] ** 2);
-    // the evening's traffic. Nobody passes between a held camera and its place: the bike goes round behind the camera,
-    // slows to a crawl until it's out of the way, and the walker is gone by the second stop.
+    // the evening's traffic. Nobody passes between a held camera and its place: the bike goes round behind the camera, slows to
+    // a crawl further up until it's in that lane, and the walker is gone by the second stop.
     if (actors) {
-      const eye = stopAt(Math.round(pos)).s.eye,
+      // where the camera is going to stand, not where it is now
+      const i = Math.round(target),
+        { eye, at } = stopAt(i).s,
+        last = i > PROJECTS.length,
         gap = actors.bikeY - y,
-        lane =
-          pos < 0.12
-            ? 1.42
-            : pos < 0.5
-              ? 2.2
-              : Math.abs(eye[0]) < 0.5
-                ? 2.9
-                : clamp(eye[0] + Math.sign(eye[0]) * 0.95, -3.2, 3.2),
-        away = Math.abs(pos - Math.round(pos));
+        // the side of the camera that's away from the place
+        off = Math.sign(eye[0] - at[0]) || 1,
+        lane = i < 1 ? (pos < 0.12 ? 1.42 : 2.2) : clamp(eye[0] + off * 0.95, -3.2, 3.2),
+        away = Math.abs(pos - Math.round(pos)),
+        wrong = i > 0 && (actors.bikeX - eye[0]) * off < 0.3,
+        // the stretch of road in the picture
+        top = Math.max(eye[1], at[1]) + 5,
+        foot = Math.min(eye[1], at[1]) - 5,
+        unseen = (x: number, y: number) => !sees([x, y, 1]);
       // you set off, still looking at a house: now and then he is just then riding down the street towards you
-      if (pos > 0.9 && away > 0.004 && away < 0.09 && Math.abs(target - pos) > 0.05 && t - met > 18 && (gap < 4 || gap > 40) && !sees([actors.bikeX, actors.bikeY, 1]) && !sees([lane, y + 31, 1])) {
+      if (pos > 0.9 && !last && away > 0.004 && away < 0.09 && Math.abs(target - pos) > 0.05 && t - met > 18 && (gap < 4 || gap > 40) && unseen(actors.bikeX, actors.bikeY) && unseen(lane, y + 31)) {
         met = t;
         actors.bikeY = y + 31;
         actors.bikeX = lane;
-      }
-      const hold = pos > 0.12 && Math.abs(actors.bikeX - lane) > 0.25 && gap > 5 && gap < 13;
+      } else if (wrong && actors.bikeY < top && actors.bikeY > foot) {
+        // caught on the wrong side as you arrive: gone already if you haven't seen him, and otherwise he hurries on
+        if (unseen(actors.bikeX, actors.bikeY) && unseen(lane, foot - 8)) {
+          actors.bikeY = foot - 8;
+          actors.bikeX = lane;
+        } else actors.bikeY -= dt * (rush = Math.min(11, rush + dt * 40));
+      } else rush = 0;
+      // the watch post looks up the street, so he doesn't come round again while you're there
+      if (last && actors.bikeY < -190) actors.bikeY = -190;
+      const hold = pos > 0.12 && wrong && actors.bikeY > top && actors.bikeY < top + 11;
       actors.step(dt, t, lane, hold, pos < 1.02, y, sees);
+      if (hold) actors.bikeY = Math.max(actors.bikeY, top);
       actors.lights(sprites, t, lastF?.cam ?? stopAt(0).s.eye, small);
       if (sound.on) {
         const d = Math.abs(actors.bikeY - y);
@@ -1492,6 +1513,7 @@ export function createWorld(o: WorldOptions): World {
             chunks: chunks.length,
           }),
           gate: GATE,
+          stopAt: (i: number) => stopAt(i).s,
           halt: () => stop(),
           go: () => start(),
           lose: () => {

@@ -1,5 +1,6 @@
 """llm-gateway: a small telephone exchange from the fifties. Four coloured lines leave the roof, one plug decides which one is used.
-A = the room's lamps (street power), B = the switchboard's own lamps, which run on the exchange's batteries."""
+A = the room's lamps (street power), B = the storm lantern beside the operator,
+which she lights when they go out. The board's own lamps go dark with the street; only a line in use still shows, on the telephone's own current."""
 
 import math
 import numpy as np
@@ -278,8 +279,16 @@ def build(K):
         K.lbox(u - 0.05, u + 1.25, -0.49, -0.41, 2.815, 2.84, "enamel", vc=True)
         K.light("A", (u + 0.6, -0.35, 2.74), 40, kind="AREA", size=(0.25, 1.3))
     K.light("A", (3.6, 0.95, 2.72), 16, kind="AREA", size=(0.2, 4.4))
-    for i, u in enumerate(CU):
-        K.light("B", (u, f + 0.30, zl), 9, 0.10)
+    # the storm lantern, on a hook by the operator's shoulder
+    lu, ld, lz = 5.86, -0.02, 1.72
+    K.tube((lu, ld, lz + 0.33), (lu, ld, 2.84), 0.006, "iron", 4)
+    K.lathe((lu, ld, lz - 0.02), [(0, 0), (0.085, 0), (0.09, 0.06), (0.055, 0.085), (0.04, 0.10)], "g1", 12)
+    K.lathe((lu, ld, lz + 0.08), [(0.04, 0), (0.07, 0.05), (0.062, 0.11), (0.04, 0.15)], "glass", 12, em=5, es=2.6)
+    K.lathe((lu, ld, lz + 0.23), [(0.052, 0), (0.056, 0.02), (0.03, 0.07), (0, 0.075)], "g1", 12)
+    for x in (-0.085, 0.085):
+        K.tube((lu + x, ld, lz + 0.03), (lu + x, ld, lz + 0.27), 0.006, "steel", 4)
+        K.tube((lu + x, ld, lz + 0.27), (lu, ld, lz + 0.35), 0.006, "steel", 4)
+    K.light("B", (lu - 0.16, ld + 0.10, lz + 0.42), 34, 0.05)
     # ---- outside: rates, a mast for the lines, a yard
     Q((1.62, F + 0.008, 0.46), (4.70, F + 0.008, 0.46), (4.70, F + 0.008, 0.85), (1.62, F + 0.008, 0.85), "img:exdado", dens=1.5)
     H.poster(K, "extarif", 5.38, 0.42, 0.36, 0.48, F + 0.008, 0.02)
@@ -302,6 +311,7 @@ def build(K):
         cache=K.pt(cu + 0.11, f - 0.10, 1.13),
         tape=K.pt(4.95, F + 0.315, 1.02),
         mic=K.pt(5.2, 0, 1.4),
+        flame=K.pt(lu, ld, lz + 0.15),
         stand=K.pt(5.50, -0.14, 0.0),
     )
 

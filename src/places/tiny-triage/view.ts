@@ -82,11 +82,10 @@ export const view: ViewModule = {
           pull = 0;
           P = Array.from({ length: N }, (_, i) => bow(i));
           O = P.map((p, i) => V.sub(p, V.mul([0.02, 0.012, 0.016], i / N)));
-          // up from the bench, over to the machine, a pat on its lid
+          // up at the plug, then over to the machine: still going
           keeper.do([
-            { to: null, side: "R", look: socket, hold: 0.9 },
-            { to: V.add(rail[0], [0.02, 0.1, 0.08]), side: "R", hold: 0.5, look: core, then: () => keeper.nod() },
-            { to: null, side: "R" },
+            { to: null, side: "R", look: socket, hold: 1.1 },
+            { to: null, side: "R", look: core, hold: 1.4, then: () => keeper.nod() },
           ]);
           cat.glance(socket, 2.4);
         }
@@ -182,20 +181,30 @@ export const view: ViewModule = {
       turn = 0,
       wait = 0,
       tested = 0;
+    const feed = a.feed as V3,
+      PINCH: V3 = [0.05, 0.05, 0.06],
+      // a step up to the chute, so nobody has to dive for it
+      beside: V3 = [feed[0] + 0.33, feed[1] - 0.37, 0],
+      GO = c.reduced ? 0 : 0.4;
+    let testing = false,
+      dark = false;
     const from = new Map<number, V3>(),
       landed = new Set<number>();
-    const cloth = V.add(rail[0], [0.12, 0.12, 0]);
+    /** the slips in the other hand, where the free one squares them */
+    const pack = (z: number) => (): V3 => {
+      const l = keeper.hand("L");
+      return [l[0] + 0.05, l[1] + 0.06, l[2] + z];
+    };
     keeper.habits([
-      // wipes the rail with a cloth, checks the row of tools, pushes the loupe up
+      // squares the slips, pushes the loupe up
       () => [
-        { to: cloth, side: "R", hold: 0.1, look: cloth },
-        { to: V.add(cloth, [0, 0.1, 0]), side: "R", hold: 0.1, pace: 1.5 },
-        { to: cloth, side: "R", hold: 0.1, pace: 1.5 },
-        { to: V.add(cloth, [0, 0.1, 0]), side: "R", hold: 0.1, pace: 1.5 },
+        { to: pack(0.07), side: "R", hold: 0.15, look: pack(0.03) },
+        { to: pack(0.12), side: "R", hold: 0.05 },
+        { to: pack(0.07), side: "R", hold: 0.25 },
         { to: null, side: "R" },
       ],
       () => [
-        { to: () => V.add(keeper.mouth(), [0.03, 0.05, 0.14]), side: "R", hold: 0.5 },
+        { to: () => V.add(keeper.mouth(), [0.05, 0.02, 0.15]), side: "R", hold: 0.4 },
         { to: null, side: "R" },
       ],
     ]);
@@ -205,6 +214,15 @@ export const view: ViewModule = {
           on = s?.online !== false;
         wire(dt, on);
         const pw = c.power();
+        // a power cut: up at the dead lamps, then over to the storm lamp as it comes on
+        if (pw.on === dark) {
+          dark = !pw.on;
+          if (dark && pw.since < 1)
+            keeper.do([
+              { to: null, side: "R", look: V.add(core, [0.3, -0.3, 1.3]), hold: 1.1 },
+              { to: null, side: "R", look: a.flame, hold: 1.6 },
+            ]);
+        }
         B += ((pw.on || pw.since < 1.2 ? 0 : 1) - B) * Math.min(1, dt * 1.8);
         // ---- the wire, its plug, and what travels on it
         for (let q = 0; q < 6; q++) {
@@ -325,24 +343,22 @@ export const view: ViewModule = {
             if (!from.has(i.id)) {
               from.set(i.id, keeper.hand("R"));
               keeper.do([
-                {
-                  to: V.add(rail[0], [0.03, -0.02, 0.02]),
-                  side: "R",
-                  pace: 2.6,
-                  hold: 0.25,
-                  look: rail[0],
-                  then: () => c.sound.play("tube"),
-                },
-                { to: null, side: "R" },
+                { to: feed, side: "R", pace: 1.7, hold: 0.2, look: feed, go: beside, then: () => c.sound.play("tube") },
+                { to: null, side: "R", go: null },
               ]);
             }
             next ??= i;
-            return slip(V.add(keeper.hand("R"), [0.09, 0.07, 0.08]), 0.1, -1);
+            return slip(V.add(keeper.hand("R"), PINCH), 0.1, -1);
           }
           if (i.at === "model") {
             // on the rails, then held up against the window for a look
-            const p = V.mix(V.add(rail[0], [0.02, 0, 0.02]), V.add(rail[1], [0.02, 0, 0.02]), ease(clamp(i.p * 1.05)));
-            return slip(p, 0, -1);
+            // it leaves the fingers when they are at the chute, not before
+            const f = clamp((i.p - GO) / (0.95 - GO));
+            if (f <= 0) return slip(V.add(keeper.hand("R"), PINCH), 0.1, -1);
+            const p0 = V.add(feed, PINCH),
+              r0 = V.add(rail[0], [0.02, 0, 0.02]),
+              r1 = V.add(rail[1], [0.02, 0, 0.02]);
+            return slip(f < 0.35 ? V.mix(p0, r0, f / 0.35) : V.mix(r0, r1, ease((f - 0.35) / 0.65)), 0, -1);
           }
           if (k < 0) return;
           if (i.p < 1) {
@@ -389,6 +405,13 @@ export const view: ViewModule = {
           yaw = a.turn as number;
         if (s.test.done > tested && s.test.done % 6 === 1) c.sound.play("tube");
         tested = s.test.done;
+        // the keeper follows the count, and nods at the end of it
+        if (s.test.running !== testing) {
+          testing = s.test.running;
+          if (testing)
+            keeper.do([{ to: null, side: "R", look: V.add(V.mix(stacks[0], stacks[1], 0.5), [0, 0, 0.4]), hold: 2.6 }]);
+          else keeper.nod();
+        }
         s.test.cases.forEach((x, i) => {
           if (!x.seen) return;
           const k = x.match ? 0 : 1,

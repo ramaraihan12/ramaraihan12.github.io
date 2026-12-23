@@ -186,8 +186,9 @@ export const view: ViewModule = {
       const p = c.person(`clerk${n}`),
         q = desk(n),
         f = q.face,
+        near = n === 1 ? ("L" as const) : ("R" as const),
         // x: from the clerk toward the patient, d: along the desk toward the street
-        on = (x: number, d: number, z = 0): V3 => stage.at(q.bell[0] + f * x, d, q.bell[2] + z),
+        on = (x: number, d: number, z = 0): V3 => stage.at(q.bell[0] - f * x, d, q.bell[2] + z),
         keys = on(-0.12, -1.3, 0.01),
         pens = on(0.06, -1.12, 0.15),
         form = on(-0.1, -1.0, 0.0);
@@ -195,30 +196,30 @@ export const view: ViewModule = {
         () => [
           {
             to: keys,
-            side: n === 1 ? "L" : "R",
+            side: near,
             look: V.add(keys, [0, 0, 0.25]),
             hold: 0.25,
           },
           ...[0.03, -0.03, 0.02, -0.04].map((x) => ({
             to: V.add(keys, [0, x, x > 0 ? 0.02 : 0]),
-            side: (n === 1 ? "L" : "R") as "L" | "R",
+            side: near,
             hold: 0.06,
             pace: 1.6,
           })),
-          { to: null, side: n === 1 ? "L" : "R" },
+          { to: null, side: near },
         ],
         () => [
-          { to: pens, side: "R", look: pens, hold: 0.2 },
-          { to: form, side: "R", look: form, hold: 0.2 },
+          { to: pens, side: near, look: pens, hold: 0.2 },
+          { to: form, side: near, look: form, hold: 0.2 },
           ...[0.05, -0.02, 0.06, 0.0].map((x) => ({
             to: V.add(form, [x * 0.6, x, 0.01]),
-            side: "R" as const,
+            side: near,
             look: form,
             hold: 0.02,
             pace: 1.5,
           })),
-          { to: pens, side: "R", hold: 0.1 },
-          { to: null, side: "R", look: null },
+          { to: pens, side: near, hold: 0.1 },
+          { to: null, side: near, look: null },
         ],
         () => [{ to: null, hold: 1.6, look: stage.at(3.2 + n, -2.3, FL + 1.1) }],
       ]);
@@ -438,7 +439,12 @@ export const view: ViewModule = {
         const on = p.on ? (c.reduced || p.since > 0.9 || p.since < 0 ? 1 : Math.sin(p.since * 46) > 0.2 ? 0.8 : 0.1) : 0;
         signLv += (on - signLv) * Math.min(1, dt * 30);
         stage.k = p.on ? signLv : 0;
-        stage.rest = V.mul([0.5, 0.62, 0.76], B * 0.55);
+        // in a power cut the TV and the number boards go with the street. What is left is the emergency lamp on the back wall
+        stage.rest = V.mul([0.5, 0.62, 0.76], B * 0.32);
+        for (const q of a.lamp as V3[]) {
+          c.sprites.put(stage.at(...q), 0.34, [0.8, 0.92, 1], 0.6 * B);
+          c.sprites.put(stage.at(...q), 1.3, [0.6, 0.8, 1], 0.1 * B);
+        }
         sign.self = 0.07 + 0.88 * signLv;
         // the fan
         gust += c.reduced ? 0 : dt * (p.on ? 17 : 0);
@@ -522,8 +528,8 @@ export const view: ViewModule = {
           if (k.ticket && k.ticket !== me.ticket && me.ticket) me.p.nod();
           me.was = k.calling;
           me.ticket = k.ticket;
-          S.box(bell, [0.085, 0.085, 0.07], col, 0.25 + blink * 7);
-          c.sprites.put(V.add(bell, [0, 0, 0.03]), k.calling ? 0.42 : 0.14, col, k.calling ? 0.5 + blink : 0.3);
+          S.box(bell, [0.085, 0.085, 0.07], col, 0.03 + 0.22 * signLv + blink * 7);
+          c.sprites.put(V.add(bell, [0, 0, 0.03]), k.calling ? 0.42 : 0.14, col, k.calling ? 0.5 + blink : 0.3 * signLv);
           const text = k.calling ? "A----" : (k.ticket ?? "-----");
           stage.digits(
             text,
@@ -531,8 +537,8 @@ export const view: ViewModule = {
             R,
             UP,
             0.25,
-            col,
-            (p.on ? 2.2 : 1.1) * (hot && !c.reduced ? 1.25 + 0.6 * Math.sin(t * 11) : 1),
+            V.mul(col, 0.07 + 0.93 * signLv),
+            (0.01 + 2.2 * signLv) * (hot && !c.reduced ? 1.25 + 0.6 * Math.sin(t * 11) : 1),
             0.15,
             0.32,
           );
@@ -569,13 +575,20 @@ export const view: ViewModule = {
         } else rung = 0;
         if (s.called.length > calls && calls) c.sound.play("arrive");
         calls = s.called.length;
-        const key = `${s.counters.map((x) => x.ticket + String(x.calling))}${s.tv.calls[0]?.id}${s.tv.speaking?.id}`;
+        const key = `${p.on}${s.counters.map((x) => x.ticket + String(x.calling))}${s.tv.calls[0]?.id}${s.tv.speaking?.id}`;
         if (key !== shown) {
           shown = key;
           paintTv(s);
+          if (!p.on) {
+            // a dead screen has nothing on it
+            const x = cx.getContext("2d")!;
+            x.fillStyle = "#070b0e";
+            x.fillRect(0, 0, 768, 438);
+            tv.paint(cx);
+          }
         }
-        tv.self = p.on ? 1.5 : 0.95;
-        if (s.tv.speaking && !c.reduced) {
+        tv.self = 0.006 + 1.494 * signLv;
+        if (s.tv.speaking && !c.reduced && p.on) {
           // the voice: bars under the screen
           const [l, r] = a.tv as V3[];
           for (let i = 0; i < 17; i++) {
@@ -597,7 +610,7 @@ export const view: ViewModule = {
         }
       },
       light(ch) {
-        return ch === "B" ? B : signLv;
+        return ch === "B" ? B * 0.7 : signLv;
       },
       lamps: () => [
         [X(4.2, 1.1, 2.7), V.mul([1.5, 1.7, 1.55], signLv)],

@@ -60,8 +60,8 @@ def clerk():
     s.over.append((tie, 0.005, 360))
     for x in (-1, 1):
         s.cap((x * 0.180, 0, 1.20), (x * 0.235, 0.06, 1.01), 0.058, 0.055, sh, 0.03, fd)
-        k.cap((x * 0.235, 0.06, 1.01), (x * 0.150, 0.29, 0.97), 0.039, 0.027, sdf.SK, 0.02).ell((x * 0.140, 0.345, 0.965), (0.033, 0.050, 0.020), sdf.SK, 0.015)
-        k.cap((x * 0.115, 0.33, 0.975), (x * 0.100, 0.368, 0.968), 0.011, 0.009, sdf.SK, 0.008)
+        k.cap((x * 0.235, 0.06, 1.01), (x * 0.150, 0.29, 0.935), 0.039, 0.027, sdf.SK, 0.02).ell((x * 0.140, 0.345, 0.925), (0.033, 0.050, 0.020), sdf.SK, 0.015)
+        k.cap((x * 0.115, 0.33, 0.935), (x * 0.100, 0.368, 0.928), 0.011, 0.009, sdf.SK, 0.008)
     k.cap((0, -0.005, 1.21), (0, 0.012, 1.34), 0.050, 0.050, sdf.SK, 0.02)
     sdf.face(h, 0.03, 1.425, brow="#2a2320", lip="#8a5647")
     q.ell((0, -0.004, 1.462), (0.0815, 0.092, 0.078), "#211b18", 0.008)
@@ -76,7 +76,7 @@ def clerk():
         k.mesh(0.0072, 1700),
         h.mesh(0.0062, 2700),
         q.mesh(0.0050, 1700),
-        rig=sdf.rig((0.180, 0, 1.20), (0.235, 0.06, 1.01), (0.140, 0.335, 0.965), waist=(0, 0, 0.84), sit=True),
+        rig=sdf.rig((0.180, 0, 1.20), (0.235, 0.06, 1.01), (0.140, 0.335, 0.925), waist=(0, 0, 0.84), sit=True),
     )
 
 
@@ -174,16 +174,19 @@ def build(K):
     K.lbox(ud - 0.72, ud + 0.72, -0.20, -0.17, 0.30, 0.88, "woodD", "b", dens=0.8)
     for u in (ud - 0.72, ud + 0.66):
         K.lbox(u, u + 0.06, -0.82, -0.18, 0.15, 0.88, "woodD", "u", dens=0.5)
-    K.mesh(clerk(), (ud + 0.10, -1.20, -0.02), 0.0, 1.08, name="clerk")
-    K.lbox(ud + 0.42, ud + 0.70, -0.60, -0.34, 0.94, 0.965, "black", vc=True)  # the ink pad
-    K.lbox(ud + 0.44, ud + 0.68, -0.58, -0.36, 0.965, 0.972, "g5", "u", vc=True)
+    K.mesh(clerk(), (ud + 0.10, -1.08, -0.02), 0.0, 1.08, name="clerk")
+    K.lbox(ud + 0.36, ud + 0.62, -0.72, -0.48, 0.94, 0.965, "black", vc=True)  # the ink pad
+    K.lbox(ud + 0.38, ud + 0.60, -0.70, -0.50, 0.965, 0.972, "g5", "u", vc=True)
     for i in range(4):
-        K.lbox(ud - 0.70, ud - 0.40, -0.70 + i * 0.008, -0.40, 0.94 + i * 0.022, 0.958 + i * 0.022, ["g3", "g4", "cloth4", "g4"][i], vc=True)
+        K.lbox(ud - 0.75, ud - 0.56, -0.70 + i * 0.008, -0.40, 0.94 + i * 0.022, 0.958 + i * 0.022, ["g3", "g4", "cloth4", "g4"][i], vc=True)
     K.lathe((ud - 0.30, -0.30, 0.94), [(0.045, 0), (0.05, 0.10), (0.044, 0.10), (0.04, 0.02), (0, 0.02)], "enamel", 10)
     for i in range(3):
         K.tube((ud - 0.30, -0.30, 0.97), (ud - 0.33 + i * 0.035, -0.31 + i * 0.01, 1.13), 0.006, ["g1", "g3", "black"][i], 4)
 
-    K.lathe((ud + 0.56, -0.47, 0.974), [(0.04, 0), (0.04, 0.02), (0.015, 0.03), (0.014, 0.07), (0.025, 0.09), (0, 0.11)], "woodL", 12, gloss=0.7)
+    # the small stamp is his own: he picks it up. The slips he stamps lie in front of him
+    K.part("stamp", lambda k: k.lathe((0, 0, 0), [(0.04, 0), (0.04, 0.02), (0.015, 0.03), (0.014, 0.07), (0.025, 0.09), (0, 0.11)], "woodL", 12, gloss=0.7), at=(ud + 0.48, -0.60, 0.974))
+    for i in range(3):
+        K.lbox(ud + 0.02 + i * 0.006, ud + 0.24 + i * 0.006, -0.66, -0.46, 0.94 + i * 0.006, 0.945 + i * 0.006, "cloth4", "u", vc=True)
 
     def press(k):
         """the big stamp: it hangs from the beam on an arm and swings down onto the sheet"""
@@ -198,13 +201,13 @@ def build(K):
 
     K.part("press", press, at=(ud, F + 0.02, 2.74))
     # a hurricane lantern by his elbow
-    lx, ly = ud - 0.60, -0.28
+    lx, ly = ud - 0.45, -0.57
     K.lathe((lx, ly, 0.94), [(0.075, 0), (0.08, 0.05), (0.05, 0.075), (0.035, 0.09)], "g1", 12)
     K.lathe((lx, ly, 1.03), [(0.035, 0), (0.062, 0.05), (0.055, 0.11), (0.035, 0.14)], "glass", 12, em=5, es=2.2)
     K.lathe((lx, ly, 1.17), [(0.045, 0), (0.05, 0.02), (0.03, 0.06), (0, 0.065)], "g1", 12)
     K.tube((lx - 0.075, ly, 0.99), (lx - 0.075, ly, 1.21), 0.006, "steel", 4)
     K.tube((lx + 0.075, ly, 0.99), (lx + 0.075, ly, 1.21), 0.006, "steel", 4)
-    K.light("B", (lx + 0.12, ly + 0.04, 1.32), 34, 0.05)  # beside the glass, not inside it, or its own chimney shades the room
+    K.light("B", (lx - 0.10, ly + 0.18, 1.44), 24, 0.05)  # beside the glass, not inside it, or its own chimney shades the room
     # ---- station 4, the way out: a post for the barrier, and a brass letter slot in the pier
     ug = 1.52
     K.lbox(ug - 0.05, ug + 0.05, dw - 0.32, dw - 0.22, 0.15, Zs - 0.1, "steelY", vc=True)
@@ -271,7 +274,9 @@ def build(K):
         slot=K.pt(C - Rw + 0.23, F + 0.05, 1.83),
         sheet=[K.pt(ud + x, dw + 0.004, z) for x, z in ((0.33, 1.62), (-0.33, 1.62), (-0.33, 2.36), (0.33, 2.36))],
         hinge=K.pt(ud, F + 0.02, 2.74),
-        cord=K.pt(ud - 0.42, -0.62, 1.95),
+        cord=K.pt(ud - 0.41, -0.66, 1.60),
+        stamp=K.pt(ud + 0.48, -0.60, 0.974),
+        slips=K.pt(ud + 0.14, -0.56, 0.958),
         flame=K.pt(lx, ly, 1.10),
         ears=[K.pt(ub - 0.55, -0.40, 0.86), K.pt(ub + 0.55, -0.40, 0.86)],
     )

@@ -219,9 +219,11 @@ export const view: ViewModule = {
         { to: null, side: "L" },
         { to: null, side: "R" },
       ],
+      /** both arms up. They sit with their backs to us, so the left hand is the one on the right */
       cheer = (p: Person, up: boolean) =>
         (["L", "R"] as const).forEach((k, j) => {
-          p.reach(up ? () => V.add(p.mouth(), [0.05, (j ? -1 : 1) * 0.23, 0.3]) : null, k, 1.9);
+          const h = p.home();
+          p.reach(up ? [h[0] - 0.08, h[1] + (j ? -0.3 : 0.3), h[2] + 1.04 - j * 0.05] : null, k, 1.15 - j * 0.12);
         });
     pupils.forEach((p, i) =>
       p.habits([
@@ -235,32 +237,41 @@ export const view: ViewModule = {
         () => [{ to: null, look: () => pupils[(i + 1) % 3].mouth(), hold: 1.3 }],
       ]),
     );
-    /** where the tip of the stick is, and where it wants to be */
-    const REST = (): V3 => V.add(guru.hand("L"), [0.12, 0.32, -0.55]);
+    /** the stick is a bamboo pole. At rest it stands on the floor beside her like a staff, to point she lays it on the board */
+    const POLE = 1.6,
+      foot = guru.home(),
+      staff: V3 = [foot[0] + 0.24, foot[1] + 0.3, foot[2] + 1.08],
+      shoulder: V3 = [foot[0] - 0.05, foot[1] + 0.17, foot[2] + 1.34],
+      REST = (): V3 => {
+        const h = guru.hand("R");
+        return [h[0] + 0.03, h[1] + 0.05, foot[2] + POLE];
+      };
     let tip: V3 | null = null,
+      tipV: V3 = [0, 0, 0],
       aim: V3 | null = null,
-      hold: (() => V3) | null = null;
+      goalAt: V3 | null = null;
     const word = spot(CX + (WORD.from + 4.5) * CH, CY[1] + 30, 0.05),
       head = spot((TX[1] + TX[2]) / 2 - 40, TY + 40, 0.05),
+      hold = () => V.add(shoulder, V.mul(V.norm(V.sub(goalAt!, shoulder)), 0.47)),
       point = (p: V3 | null) => {
+        if (p === aim) return;
         aim = p;
-        if (p === null) {
-          if (hold) guru.reach(null, "L", 1.4);
-          hold = null;
-          return;
-        }
-        const from = guru.home(),
-          sh: V3 = [from[0], from[1] + 0.2, from[2] + 1.32];
-        hold = () => V.add(sh, V.mul(V.norm(V.sub(aim ?? p, sh)), 0.46));
-        guru.reach(hold, "L", 1.7);
+        if (p) goalAt = p;
+        guru.reach(p ? hold() : staff, "R", 1.1);
       };
+    guru.room = { x: [-0.05, 0.1], y: [-0.1, 0.1] };
+    guru.reach(staff, "R");
     guru.habits([
-      () => [{ to: null, side: "R", hold: 1.8, look: () => pupils[0].mouth() }],
-      () => [
-        { to: () => V.add(guru.mouth(), [0.03, 0.02, -0.06]), side: "R", look: boardMid, hold: 1.6 },
-        { to: null, side: "R" },
-      ],
-      () => [{ to: null, side: "R", hold: 1.8, look: () => pupils[2].mouth() }],
+      () => [{ to: null, side: "L", hold: 1.8, look: () => pupils[0].mouth() }],
+      // not while the other arm points: she would have to turn away from the board for it
+      () =>
+        aim
+          ? [{ to: null, side: "L", hold: 1.8, look: () => pupils[1].mouth() }]
+          : [
+              { to: () => V.add(guru.mouth(), [0.03, 0.02, -0.06]), side: "L", look: boardMid, hold: 1.6 },
+              { to: null, side: "L" },
+            ],
+      () => [{ to: null, side: "L", hold: 1.8, look: () => pupils[2].mouth() }],
     ]);
     let shown = "",
       step = "",
@@ -268,6 +279,7 @@ export const view: ViewModule = {
       online = true,
       fall = 1,
       since = 0,
+      cheered = false,
       on = 1,
       glow = 0.6;
     return {
@@ -290,22 +302,23 @@ export const view: ViewModule = {
           id = k.id;
           step = k.step;
           since = 0;
+          cheered = fresh && k.step === "passed";
           if (fresh && again) {
             cheer(pupils[0], false);
             cheer(pupils[2], false);
             point(null);
-            pupils[1].do(typing(1, 14, 3.4));
-            guru.do([{ to: null, side: "R", look: () => pupils[1].mouth(), hold: 1.4 }]);
+            pupils[1].do(typing(1, 11, 2.4));
+            guru.do([{ to: null, side: "L", look: () => pupils[1].mouth(), hold: 1.4 }]);
           } else if (fresh && k.step === "running") {
             c.sound.play("known");
             pupils.forEach((x) => x.glance(boardMid, 1.6));
-            guru.do([{ to: null, side: "R", look: boardMid, hold: 1.4 }]);
+            guru.do([{ to: null, side: "L", look: boardMid, hold: 1.4 }]);
           } else if (fresh && k.step === "hint") {
             c.sound.play("plug");
             point(word);
-            guru.do([{ to: null, side: "R", look: () => pupils[1].mouth(), hold: 4 }]);
+            guru.do([{ to: null, side: "L", look: () => pupils[1].mouth(), hold: 4 }]);
             pupils[1].do([
-              { to: () => V.add(pupils[1].mouth(), [0.02, -0.1, 0.17]), side: "R", look: boardMid, hold: 2.6, pace: 1.6 },
+              { to: () => V.add(pupils[1].mouth(), [0.02, -0.1, 0.17]), side: "R", look: boardMid, hold: 2.6, pace: 1.1 },
               { to: null, side: "R", look: boardMid, hold: 0.4 },
             ]);
             pupils[0].glance(word, 3);
@@ -316,41 +329,41 @@ export const view: ViewModule = {
             guru.nod();
             pupils.forEach((x) => {
               x.do([]);
-              cheer(x, true);
               x.glance(boardMid, 2.4);
             });
           }
         }
-        if (k.step === "passed" && since > 1.9 && since - dt <= 1.9) pupils.forEach((x) => cheer(x, false));
+        // one after the other, the one who typed it first
+        if (k.step === "passed" && cheered)
+          pupils.forEach((x, i) => {
+            const d = [0.28, 0, 0.45][i];
+            for (const [w, up] of [
+              [d, true],
+              [d + 1.9, false],
+            ] as const)
+              if (since > w && since - dt <= w) cheer(x, up);
+          });
         // the stick goes from the word that is wrong to the one that is right, and back
-        if (k.step === "hint" && hold) {
-          aim = c.reduced || since % 4.4 > 1.5 ? head : word;
-          if (since > 13) point(null);
-        }
+        if (k.step === "hint" && aim) point(since > 13 ? null : c.reduced || since % 6 > 2.6 ? head : word);
         if (s.online !== online) {
           online = s.online;
           c.sound.play(online ? "plug" : "cut");
           pupils.forEach((x) => x.glance(router, 1.3));
           guru.glance(router, 1.5);
         }
-        const grip = guru.hand("L"),
+        const grip = guru.hand("R"),
           goal = aim ?? REST();
-        tip = tip && !c.reduced ? V.mix(tip, goal, Math.min(1, dt * 6)) : goal;
-        const rod = V.sub(tip, grip),
-          len = V.len(rod),
-          dirR = V.mul(rod, 1 / (len || 1)),
-          l = Math.min(len, 2.1),
-          sx = V.norm(V.cross(dirR, [0.3, 0, 1])),
+        if (!tip || c.reduced) [tip, tipV] = [goal, [0, 0, 0]];
+        else {
+          tipV = V.add(tipV, V.mul(V.sub(V.mul(V.sub(goal, tip), 46), V.mul(tipV, 13.5)), dt));
+          tip = V.add(tip, V.mul(tipV, dt));
+        }
+        // it slides through her hand, always as long as it is
+        const dirR = V.norm(V.sub(tip, grip)),
+          sx = V.norm(V.cross(dirR, [0.3, 0.2, 1])),
           sy = V.cross(sx, dirR);
-        S.put(
-          V.mul(sx, 0.016),
-          V.mul(sy, 0.016),
-          V.mul(dirR, l + 0.12),
-          V.add(grip, V.mul(dirR, l / 2 - 0.06)),
-          [0.66, 0.42, 0.16],
-          0.12,
-        );
-        S.box(V.add(grip, V.mul(dirR, l)), [0.035, 0.035, 0.035], RED, 0.5);
+        S.put(V.mul(sx, 0.018), V.mul(sy, 0.018), V.mul(dirR, POLE), V.sub(tip, V.mul(dirR, POLE / 2)), [0.66, 0.42, 0.16], 0.12);
+        S.box(tip, [0.035, 0.035, 0.035], RED, 0.5);
         // ---- the board
         const chars = Math.round(k.code.text.length * (c.reduced ? 1 : k.code.p)),
           sweep = k.step === "running" && !c.reduced ? clamp(since / 0.75) : -1,
@@ -390,7 +403,6 @@ export const view: ViewModule = {
               0.004,
             );
           if (run && !c.reduced) put(0.5, 0.12, clamp(since / 0.8) * 0.9, 0.08, LIT, 3, 0.006);
-          c.sprites.put(V.add(V.add(o, V.mul(V.add(r, u), 0.5)), V.mul(n, 0.08)), 0.34, [0.45, 0.75, 1], 0.2 * glow);
         });
         // ---- fifteen lanterns, one an exercise
         const L = a.lanterns as V3[];

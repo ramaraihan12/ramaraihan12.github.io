@@ -185,7 +185,7 @@ def build(K):
     K.lathe((3.12, 0.2, 2.42), [(0.18, 0), (0.07, 0.08), (0.02, 0.14)], "evBand", 12)
     K.lathe((3.12, 0.2, 2.40), [(0, -0.06), (0.045, -0.04), (0.05, 0), (0.02, 0.05)], "bulb", 8, em=4, es=9)
     K.light("A", (3.12, 0.2, 2.28), 34, r=0.14)
-    K.mesh(antre.someone("grey", "#2f5a8c", "#23262c", arms="desk"), (3.12, -0.02, 0.2), 0.0, 1.0, name="guard")
+    K.mesh(antre.someone("grey", "#2f5a8c", "#23262c", arms="ease"), (3.12, -0.02, 0.2), 0.0, 1.0, name="guard")
     # a cat that lives here
     K.mesh(sdf.cat("#4a4540", "#cfc8ba", sit=True), (7.45, 1.2, 0.1), 0.5, 1.1, name="cat")
 

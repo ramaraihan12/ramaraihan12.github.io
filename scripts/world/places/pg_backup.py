@@ -240,14 +240,15 @@ def build(K):
 
     # the man who counts
     K.mesh(keeper(), (5.02, 0.60, 0.15), 1.02, 1.0, name="keeper")
-    o = K.tf
-    ca, sa = math.cos(1.02), math.sin(1.02)
-    K.tf = lambda x, y, z: o(5.02 + x * ca - y * sa, 0.60 + x * sa + y * ca, z + 0.15)
-    cb = [(-0.12, 0.23, 1.075), (0.11, 0.23, 1.075), (0.11, 0.42, 1.24), (-0.12, 0.42, 1.24)]
-    K.quad(*[(a, b - 0.004, c - 0.010) for a, b, c in (cb[1], cb[0], cb[3], cb[2])], "woodD", vc=True)
-    K.quad(*cb, "woodL", vc=True)
-    K.quad(*[(a * 0.86, b * 0.94 + 0.02, c + 0.004) for a, b, c in cb], "g4", vc=True)
-    K.tf = o
+
+    def clipboard(k):
+        # drawn in his own frame, so the view can hang it on his left hand
+        cb = [(-0.12, 0.23, 1.075), (0.11, 0.23, 1.075), (0.11, 0.42, 1.24), (-0.12, 0.42, 1.24)]
+        k.quad(*[(a, b - 0.004, c - 0.010) for a, b, c in (cb[1], cb[0], cb[3], cb[2])], "woodD", vc=True)
+        k.quad(*cb, "woodL", vc=True)
+        k.quad(*[(a * 0.86, b * 0.94 + 0.02, c + 0.004) for a, b, c in cb], "g4", vc=True)
+
+    K.part("clipboard", clipboard, at=(5.02, 0.60, 0.15), yaw=1.02)
 
     # his trolley: two blue ones, and a red one he keeps moving along
     K.lbox(3.92, 4.66, 0.44, 1.00, 0.33, 0.37, "woodL", "", dens=0.8)
