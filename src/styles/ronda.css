@@ -1,0 +1,332 @@
+/* Long walls, painted in bands: one coat of paint for each subject. */
+.wall-in > .band {
+  position: relative;
+  margin-inline: 0;
+  padding: clamp(2rem, 5svh, 3rem) var(--pad) clamp(2.25rem, 5svh, 3.25rem);
+  background-color: var(--ground);
+  color: var(--ink);
+}
+.wall-in > .band:first-child {
+  margin-top: 0;
+}
+.wall-in > .band + .band::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -10px;
+  height: 12px;
+  background: var(--ground);
+  mask: url(/paint/edge.svg) 0 0 / 75rem 12px repeat-x;
+}
+.band > * + * {
+  margin-top: 1rem;
+}
+.band.answer {
+  --ground: #ecbc37;
+  --ink: #2b1706;
+  --accent: #83170f;
+}
+.band.how {
+  --ground: #0a5d63;
+  --ink: #f3fbf6;
+  --accent: #ffd23e;
+}
+.band.play {
+  --ground: #1b3f94;
+  --ink: #f2f6ff;
+  --accent: #ffcd3c;
+}
+.band.tools {
+  --ground: #7d161c;
+  --ink: #fffaf0;
+  --accent: #ffd546;
+}
+.ronda .wall:has(.how:last-child) {
+  background-color: #0a5d63;
+}
+.ask .wall:has(.tools:last-child) {
+  background-color: #7d161c;
+}
+.ask .wall-in > .band:first-child,
+.ronda .wall-in > .band:first-child {
+  background: #14382c url(/paint/plaster.webp) 0 0 / 25rem;
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(8rem, 34%) 1fr;
+  gap: 1.75rem;
+  align-items: end;
+}
+.about > * + * {
+  margin-top: 0;
+}
+.about .lede {
+  margin-top: 0.9rem;
+}
+.about-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 6px solid var(--ink);
+}
+
+.answer-text {
+  font-size: clamp(1.3rem, 4.5cqi, 1.6875rem);
+  font-weight: 700;
+  line-height: 1.34;
+  letter-spacing: -0.01em;
+}
+.answer-text sup {
+  font-size: 0.62em;
+  font-weight: 900;
+  line-height: 0;
+  vertical-align: 0.5em;
+}
+.answer-text sup a {
+  padding: 0.5em 0.12em;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.answer h3 {
+  margin-top: 1.6rem;
+  font-weight: 900;
+}
+
+.sources {
+  margin-top: 0.4rem;
+}
+.answer .sources {
+  counter-reset: n;
+}
+.sources li {
+  position: relative;
+  padding-block: 0.7rem 0.75rem;
+}
+/* The score, painted to length. A full line would be 1. */
+.sources li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--accent) calc(var(--score) * 100%), color-mix(in srgb, var(--ink) 24%, transparent) 0);
+}
+.sources li:target {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.source-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.answer .source-head > :first-child::before {
+  counter-increment: n;
+  content: counter(n) "  ";
+  white-space: pre;
+}
+.source-head a {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.source-text {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.42;
+}
+
+.tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  margin-top: 0.6rem;
+}
+.tokens li {
+  border-bottom: 4px solid var(--accent);
+}
+.tokens b {
+  display: block;
+  font-size: clamp(1.5rem, 7cqi, 2.6rem);
+  font-weight: 900;
+  line-height: 1;
+}
+.tokens span {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Up from the line for a positive number, down for a negative one. */
+.numbers li {
+  min-width: 0;
+}
+.numbers li::before {
+  content: "";
+  display: block;
+  height: 3rem;
+  margin-bottom: 0.3rem;
+  --up: calc(max(var(--v), 0) * 1.5rem);
+  --down: calc(max(0 - var(--v), 0) * 1.5rem);
+  background:
+    linear-gradient(var(--ink) 0 0) 0 1.5rem / 100% 2px no-repeat,
+    linear-gradient(var(--accent) 0 0) 0 calc(1.5rem - var(--up)) / 100% calc(var(--up) + var(--down)) no-repeat;
+}
+
+.asking > * + * {
+  margin-top: 1rem;
+}
+@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) {
+  .sign-small .sign-line {
+    font-size: min(calc(var(--w) / var(--em)), 17cqi, 14svh);
+  }
+}
+.sign-small {
+  color: var(--accent);
+}
+.ask-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 1.5rem;
+}
+.ask-list button {
+  min-height: 3rem;
+  padding-top: 0.2rem;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: left;
+}
+.ask-list button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.ask-list button[aria-pressed="true"]::after {
+  content: "";
+  float: right;
+  width: 0.8em;
+  height: 0.8em;
+  margin-top: 0.05em;
+  background: var(--accent);
+  box-shadow: 0 0 1em 0.15em var(--accent);
+}
+@media (hover: hover) {
+  .ask-list button:hover {
+    color: var(--accent);
+  }
+}
+.ask-select {
+  display: none;
+}
+.ask-select select {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.2rem 0.9rem 0;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--ground);
+  color-scheme: light;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ground) 0), linear-gradient(-45deg, transparent 50%, var(--ground) 0);
+  background-position: right 1.5rem center, right 1rem center;
+  background-size: 0.5rem 0.5rem;
+  background-repeat: no-repeat;
+  /* 16px or more, or iOS zooms in on it. */
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+.ask-out {
+  /* The three notes come and go inside this, so the bands under it stay put. */
+  min-height: 19rem;
+}
+.ask-head {
+  font-weight: 800;
+}
+
+.tools dl {
+  margin-top: 1.25rem;
+}
+.tools dl > div {
+  padding-block: 0.9rem 1rem;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 34%, transparent);
+}
+.tools dt {
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.tools dd strong {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 1.1875rem;
+  line-height: 1.35;
+}
+.tools dd span {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.9375rem;
+  line-height: 1.42;
+}
+
+.contact .wall-in > * + * {
+  margin-top: 1.25rem;
+}
+.contact .sign {
+  color: var(--accent);
+}
+.contact-email {
+  /* The address is 22 letters, a bit under half an em each. */
+  font-size: min(7.6cqi, 2.25rem);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.2em;
+  justify-content: start;
+}
+.contact-email > * {
+  place-self: center start;
+}
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .wall-in > .band:first-child {
+    padding-top: 1.1rem;
+  }
+  .about {
+    grid-template-columns: 6.25rem 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+  .about .lede {
+    font-size: 1.0625rem;
+    margin-top: 0.4rem;
+  }
+  .ask-list {
+    display: none;
+  }
+  .ask-select {
+    display: block;
+  }
+  .asking > * + * {
+    margin-top: 0.7rem;
+  }
+  .contact .wall-in > * + * {
+    margin-top: 0.8rem;
+  }
+}

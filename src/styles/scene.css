@@ -1,0 +1,42 @@
+/* The street. Dusk until the still arrives, the still until the canvas has something to show. */
+.scene {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(#27324a 0%, #4a4f68 34%, #8a6f70 52%, #3a3a44 53%, #22262d 100%);
+}
+.scene-still,
+.scene-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene-still {
+  object-fit: cover;
+}
+.scene-canvas {
+  opacity: 0;
+}
+[data-world="on"] .scene-canvas {
+  opacity: 1;
+  transition: opacity 0.9s ease;
+}
+[data-world="lost"] .scene-canvas {
+  display: none;
+}
+html:not(.js) .scene {
+  position: absolute;
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .scene {
+    height: var(--band);
+  }
+  /* Reading: the wall is over the picture. The scene can stop drawing (see data-covered). */
+  [data-covered] .scene-canvas {
+    visibility: hidden;
+  }
+}

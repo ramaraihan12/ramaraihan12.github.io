@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: "export",
   // There's no image server behind a static export. The one photo is already sized for the page.
   images: { unoptimized: true },
+  // Keeps the dev server from writing an AGENTS.md into the repo.
+  agentRules: false,
 };
 
 export default nextConfig;

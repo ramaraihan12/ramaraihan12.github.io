@@ -1,0 +1,266 @@
+.gate-name {
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gate-name span {
+  display: inline-block;
+}
+.gate-role {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.gate-status {
+  font-weight: 800;
+}
+.gate-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Wide screens: no wall here, only words on the dark road, low on the left. */
+@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) {
+  .gate {
+    /*
+      Where the gate's lit name is in the picture. The h1 stands in for it until it's there, so if the
+      scene's framing changes, change these: the left edge, the two baselines, and the size as a
+      multiple of the h1's own (cap height is 0.7 of the font size).
+    */
+    --lit-x: 35.5vw;
+    --lit-1: 26svh;
+    --lit-2: 44svh;
+    --lit-scale: 5;
+    --small: 4.3svh;
+    --x: clamp(1.5rem, 2.6vw, 2.75rem);
+    --y: min(58svh, 100svh - var(--bar) - 19.5rem);
+  }
+  .gate .wall {
+    width: 100%;
+    height: 100svh;
+    padding: 0;
+    background: none;
+    pointer-events: none;
+  }
+  .gate .wall::after,
+  .gate .wall-end {
+    display: none;
+  }
+  .gate .wall-in {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: calc(34vw - var(--x));
+    min-width: 23rem;
+    container-type: normal;
+  }
+  .gate .wall-in > * {
+    margin-inline: 0;
+    margin-top: 0;
+    pointer-events: auto;
+    text-shadow: 0 1px 10px rgb(6 8 12 / 0.65);
+  }
+  .gate-name {
+    font-size: var(--small);
+    white-space: nowrap;
+  }
+  .gate-name span {
+    /* The baseline is 0.75 of a line down. Scaling around it keeps the two baselines easy to aim. */
+    transform-origin: 0 75%;
+  }
+  .gate-name span:first-child {
+    --to: translate(calc(var(--lit-x) - var(--x)), calc(var(--lit-1) - var(--y) - 0.75em)) scale(var(--lit-scale));
+  }
+  .gate-name span:last-child {
+    /* 2.96em is how far along the line the second word starts. */
+    --to: translate(calc(var(--lit-x) - var(--x) - 2.96em), calc(var(--lit-2) - var(--y) - 0.75em)) scale(var(--lit-scale));
+  }
+  html:not([data-lit]) .gate-name span {
+    transform: var(--to);
+    text-shadow: none;
+  }
+  .gate .wall-in > .gate-role {
+    margin-top: 0.35rem;
+    font-size: min(calc((max(34vw, 23rem + var(--x)) - var(--x)) / var(--one)), 3.4rem);
+  }
+  .gate .wall-in > .gate-intro {
+    margin-top: 0.6rem;
+    font-size: clamp(1.0625rem, 1.3vw, 1.3125rem);
+    line-height: 1.4;
+  }
+  .gate .wall-in > .gate-status {
+    margin-top: 0.5rem;
+  }
+  .gate .wall-in > .gate-acts {
+    margin-top: 1rem;
+    flex-wrap: nowrap;
+  }
+  /* The three stay on one line, in a third of the screen. */
+  .gate-acts > * {
+    flex: none;
+    padding-inline: clamp(0.9rem, 1.35vw, 1.4rem);
+    white-space: nowrap;
+  }
+  .gate .line-btn {
+    text-shadow: none;
+    background: rgb(12 16 20 / 0.45);
+  }
+  .gate .paint-btn {
+    text-shadow: none;
+  }
+  .gate-clock {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) and (prefers-reduced-motion: no-preference) {
+  /* The lit letters come on where these were, so these come down and make room. */
+  [data-lit] .gate-name span {
+    transition: transform 0.85s cubic-bezier(0.6, 0, 0.15, 1);
+  }
+  [data-lit] .gate-name span:first-child {
+    transition-delay: 0.06s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-lit] .gate-name {
+    animation: gate-in 0.5s;
+  }
+}
+@keyframes gate-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.work p {
+  margin-top: 0.7rem;
+}
+.work .mid {
+  margin-top: 1.9rem;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.names li {
+  margin-right: 1.1rem;
+}
+/* Each name with a dab of the paint its place wears. */
+.names a {
+  display: inline-block;
+  padding-block: 0.36rem 0.2rem;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.names a::before {
+  content: "";
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-right: 0.38em;
+  background: var(--dot);
+  box-shadow: 0 0 0 2px var(--dot-ink);
+}
+@media (hover: hover) {
+  .names a:hover {
+    color: var(--accent);
+  }
+}
+.work .work-upstream {
+  margin-top: 1.9rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.work .line-link {
+  color: var(--accent);
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .gate .wall-in {
+    display: flex;
+    flex-direction: column;
+  }
+  .gate-name {
+    font-size: 1.75rem;
+  }
+  .gate-role {
+    color: var(--accent);
+    font-size: min(calc((100cqi - 2 * var(--pad)) / var(--one)), 3rem);
+  }
+  /* The way in comes before the small print, so it's on the first screen of the shortest phone. */
+  .gate-acts {
+    margin-top: 0.8rem;
+    gap: 0.4rem;
+  }
+  .gate-acts > * {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+    font-size: 1.0625rem;
+    white-space: nowrap;
+  }
+  .gate-intro,
+  .gate-status,
+  .gate-clock {
+    order: 1;
+    margin-top: 0.9rem;
+  }
+  .gate-intro {
+    font-size: 1.125rem;
+  }
+  .names {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .names li {
+    margin: 0;
+  }
+  .names a {
+    display: block;
+    padding-block: 0.7rem 0.45rem;
+    padding-left: 1.45rem;
+    text-indent: -1.45rem;
+    font-size: 1.0625rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A phone on its side: the same words, higher up, on a shade of their own. */
+@media (min-aspect-ratio: 1001/1000) and (max-height: 32rem) and (min-width: 40.01rem) {
+  .gate {
+    --lit-x: 56vw;
+    --small: 8svh;
+    --lit-scale: 2.4;
+    --x: max(1.1rem, env(safe-area-inset-left));
+    --y: 9svh;
+  }
+  .gate .wall {
+    background: linear-gradient(90deg, rgb(12 15 20 / 0.85) 25%, transparent 62%);
+  }
+  .gate .wall-in {
+    width: 47vw;
+  }
+  .gate .wall-in > .gate-role {
+    font-size: min(2.2rem, 11svh);
+  }
+  .gate .wall-in > .gate-intro {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .gate .wall-in > .gate-status {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .gate .wall-in > .gate-acts {
+    margin-top: 0.6rem;
+  }
+  .gate-acts > * {
+    min-height: 2.75rem;
+    padding-inline: 0.9rem;
+    font-size: 1rem;
+  }
+}

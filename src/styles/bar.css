@@ -1,0 +1,454 @@
+.bar {
+  position: fixed;
+  z-index: 200;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: var(--bar);
+  padding: 0 max(1rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.5rem, env(safe-area-inset-left));
+  background: var(--road);
+  color: var(--chalk);
+  font-weight: 700;
+  line-height: 1;
+}
+.bar-open,
+.bar-link,
+.switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.6rem 0;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.bar-open {
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding-inline: 0.7rem 0.9rem;
+  background: #0d5c3f;
+  font-weight: 800;
+}
+.bar-open svg {
+  width: 1.15rem;
+  margin-top: -0.2rem;
+}
+.bar-short,
+.bar-here {
+  display: none;
+}
+.bar-link.swap {
+  display: inline-grid;
+}
+@media (hover: hover) {
+  .bar-open:hover,
+  .bar-link:hover,
+  .switch:hover {
+    background: var(--chalk);
+    color: var(--road);
+  }
+}
+
+/* The kerb. Red and white blocks, one for each place. */
+.kerb {
+  position: relative;
+  flex: 1;
+  display: flex;
+  height: 100%;
+  margin-inline: 0.75rem;
+}
+.kerb a {
+  position: relative;
+  flex: 1;
+  display: block;
+}
+.kerb a::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 0.8rem;
+  margin-top: -0.4rem;
+  background: var(--kerb-white);
+  transition: height 0.15s, margin 0.15s;
+}
+.kerb a:nth-child(odd)::before {
+  background: var(--kerb-red);
+}
+.kerb a:hover::before {
+  height: 1.5rem;
+  margin-top: -0.75rem;
+}
+.kerb a span,
+.kerb-at::after {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  padding: 0.45rem 0.7rem 0.25rem;
+  background: var(--road);
+  white-space: nowrap;
+}
+.kerb a span {
+  left: 0;
+  visibility: hidden;
+}
+.kerb a[data-end] span {
+  left: auto;
+  right: 0;
+}
+.kerb a:hover span {
+  visibility: visible;
+}
+/* Where you are, riding along the kerb. */
+.kerb-at {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kerb-at::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at, 0) * 100% - 0.45rem);
+  width: 0.9rem;
+  height: 1.9rem;
+  margin-top: -0.95rem;
+  background: #ffc53a;
+  box-shadow: 0 0 0 3px var(--road);
+}
+.bar-switches {
+  display: flex;
+  margin-left: 0.35rem;
+}
+.switch {
+  gap: 0.5rem;
+}
+/* A breaker: up is on. */
+.switch-lever {
+  position: relative;
+  width: 0.9rem;
+  height: 1.6rem;
+  margin-top: -0.2rem;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+}
+.switch-lever::after {
+  content: "";
+  position: absolute;
+  inset: 2px 2px auto;
+  height: 0.55rem;
+  background: currentColor;
+  transform: translateY(0.55rem);
+  transition: transform 0.12s;
+}
+[aria-pressed="true"] > .switch-lever {
+  color: #ffc53a;
+}
+[aria-pressed="true"] > .switch-lever::after {
+  transform: none;
+}
+
+/* ---- the street directory: a road sign with the street drawn on it ---- */
+.board {
+  width: min(62rem, 100vw - 2rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  background: #0d5c3f;
+  color: #fff;
+}
+.board::backdrop {
+  background: rgb(8 11 15 / 0.62);
+}
+.board-in {
+  margin: 0.45rem;
+  padding: 1.25rem 1.5rem 1.4rem;
+  border: 3px solid #fff;
+  border-radius: 10px;
+}
+.board header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  column-gap: 1rem;
+}
+.board h2 {
+  font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.board header p {
+  grid-column: 1;
+}
+.board-close {
+  grid-area: 1 / 2 / span 2;
+  min-height: 2.75rem;
+  padding: 0.2rem 1rem 0;
+  border-radius: 3px;
+  background: #fff;
+  color: #0d5c3f;
+  font-weight: 800;
+}
+.board :focus-visible {
+  outline-color: #ffc53a;
+}
+.board-links {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 0.75rem -0.6rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.board-links a {
+  display: inline-grid;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.6rem 0;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+.plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 3.5rem 1fr;
+  grid-template-rows: repeat(var(--rows), 1.55rem);
+}
+/* The road: asphalt, two kerbs and the line down the middle. */
+.plan::before {
+  content: "";
+  grid-area: 1 / 2 / -1 / 3;
+  margin-inline: 0.75rem;
+  background: linear-gradient(#fff 55%, transparent 0) 50% 0 / 2px 1.4rem repeat-y var(--road);
+  border-inline: 3px solid #fff;
+}
+.plan li {
+  position: relative;
+  grid-column: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding-block: 0.15rem;
+}
+.plan li[data-side="right"] {
+  grid-column: 3;
+  justify-content: flex-start;
+}
+.plan a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.75rem 0.1rem;
+  border-radius: 3px;
+  line-height: 1.15;
+  text-align: right;
+}
+.plan [data-side="right"] a {
+  text-align: left;
+}
+/* Its front, in its own paint, on the edge of the road. */
+.plan li::after {
+  content: "";
+  align-self: center;
+  order: 1;
+  width: 0.9rem;
+  height: 1.7rem;
+  margin-right: -0.75rem;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.plan li[data-side="right"]::after {
+  order: -1;
+  margin: 0 0 0 -0.75rem;
+}
+.plan strong {
+  font-size: 1.1875rem;
+}
+.plan-line {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .plan a:hover {
+    background: #fff;
+    color: #0d5c3f;
+  }
+}
+.plan a[aria-current] {
+  background: #ffc53a;
+  color: #17231c;
+}
+.plan-here {
+  position: absolute;
+  top: 50%;
+  right: -2.35rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: -0.6rem;
+  border-radius: 50%;
+  background: #ffc53a;
+  box-shadow: 0 0 0 3px var(--road);
+}
+.plan [data-side="right"] .plan-here {
+  right: auto;
+  left: -2.35rem;
+}
+.board-switches {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board {
+    transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.06), opacity 0.2s, display 0.28s allow-discrete, overlay 0.28s allow-discrete;
+    opacity: 0;
+    transform: translateY(3rem);
+  }
+  .board[open] {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .board[open] {
+      opacity: 0;
+      transform: translateY(3rem);
+    }
+  }
+}
+
+@media (max-width: 74rem) {
+  .bar-more,
+  .bar-switches .switch {
+    font-size: 0.9375rem;
+  }
+}
+@media (max-width: 62rem) {
+  .bar-more,
+  .bar-switches {
+    display: none;
+  }
+  .board-switches {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+}
+
+/* ---- phones ---- */
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .bar {
+    gap: 0.25rem;
+    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+  }
+  .bar-long {
+    display: none;
+  }
+  .bar-short {
+    display: inline;
+  }
+  .bar-open {
+    min-height: 2.75rem;
+  }
+  /* The kerb runs along the top edge of the bar, and what's beside the button says where you are. */
+  .kerb {
+    position: absolute;
+    inset: -6px 0 auto;
+    height: 6px;
+    margin: 0;
+    overflow-x: clip;
+    overflow-clip-margin: 0;
+    pointer-events: none;
+  }
+  .kerb a span {
+    display: none;
+  }
+  .kerb a::before {
+    inset: 0;
+    height: auto;
+    margin: 0;
+  }
+  .kerb-at::before {
+    left: calc(var(--at, 0) * 100% - 0.375rem);
+    top: -4px;
+    width: 0.75rem;
+    height: 12px;
+    margin: 0;
+    box-shadow: none;
+  }
+  .bar-here {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    padding: 0.2rem 0.35rem 0;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .board {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .board-in {
+    margin: 0.3rem;
+    padding: 0.9rem 0.7rem 1rem;
+  }
+  .board header p {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .board-links {
+    justify-content: space-between;
+    margin: 0.3rem 0 0.4rem;
+    font-size: 1.0625rem;
+  }
+  .board-links a {
+    padding-inline: 0.3rem;
+  }
+  .plan {
+    grid-template-columns: 1fr 2.5rem 1fr;
+    grid-template-rows: repeat(var(--rows), 1.5rem);
+  }
+  .plan::before {
+    margin-inline: 0.4rem;
+  }
+  .plan a {
+    min-width: 0;
+    padding-inline: 0.35rem;
+  }
+  .plan li {
+    min-width: 0;
+  }
+  .plan strong {
+    font-size: 1rem;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+  }
+  .plan-line {
+    display: none;
+  }
+  .plan li::after {
+    flex: none;
+    width: 0.7rem;
+    margin-right: -0.4rem;
+  }
+  .plan li[data-side="right"]::after {
+    margin-left: -0.4rem;
+  }
+  .plan-here {
+    right: -1.65rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    margin-top: -0.45rem;
+  }
+  .plan [data-side="right"] .plan-here {
+    left: -1.65rem;
+  }
+}

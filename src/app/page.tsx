@@ -1,33 +1,37 @@
-import { AlsoBuilt } from "@/components/also-built";
-import { AnswerScene } from "@/components/answer-scene";
-import { BenangLazy } from "@/components/benang/benang-lazy";
-import { Contact } from "@/components/contact";
-import { PlaySection } from "@/components/game/play-section";
-import { QueryScene } from "@/components/query-scene";
-import { RunSection } from "@/components/run-section";
-import { ScrollEngine } from "@/components/scroll-engine";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { ToolsSection } from "@/components/tools-section";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { Bar } from "@/components/bar";
+import { Gate, Work } from "@/components/gate";
+import { Ask, Contact, Ronda } from "@/components/ronda";
+import { Scene } from "@/components/scene";
+import { Stop } from "@/components/stop";
+import { Walk } from "@/components/walk";
+import { projectStops } from "@/content/street";
 
-// Order matters: each scene sets up its scroll triggers after the ones above it, so the
-// pinned scenes measure the space taken by the pins before them.
+/** From here on the places are smaller, and so is the walk between them. */
+const SMALL_FROM = 10;
+/** Three ways of lettering a sign, so no two walls in a row are painted by the same hand. */
+const CUTS = ["shade", "band", "plain"] as const;
+
+const stills = ["wide", "tall"].every((s) => existsSync(join(process.cwd(), `public/world/still-${s}.webp`)));
+const lines = Object.fromEntries(projectStops.map((s) => [s.name, s.line]));
+
 export default function Home() {
   return (
     <>
-      <ScrollEngine />
-      <SiteHeader />
+      <Scene stills={stills} />
       <main id="main">
-        <QueryScene />
-        <PlaySection />
-        <ToolsSection />
-        <RunSection />
-        <AlsoBuilt />
-        <AnswerScene />
+        <Gate />
+        <Work />
+        {projectStops.map((project, i) => (
+          <Stop key={project.name} project={project} short={i >= SMALL_FROM} cut={CUTS[i % CUTS.length]} />
+        ))}
+        <Ronda />
+        <Ask />
         <Contact />
       </main>
-      <BenangLazy />
-      <SiteFooter />
+      <Bar lines={lines} />
+      <Walk />
     </>
   );
 }

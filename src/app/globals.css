@@ -1,40 +1,15 @@
 @import "tailwindcss";
 
-/*
-  The styles live in src/styles/, one file per area of the page, imported below in the order the
-  areas appear on the page. That order is the cascade order, so keep it. A new area adds its own
-  file in src/styles/ and an @import line here, in its spot on the page. Wrap its rules in
-  @layer components like the other files do. Only the pinned .scrolly layouts and @keyframes
-  stay outside a layer.
-*/
-
 @theme inline {
-  --color-nila: var(--nila);
-  --color-mori: var(--mori);
-  --color-pudar: var(--pudar);
-  --color-kunyit: var(--kunyit);
-  --color-soga: var(--soga);
-  --color-soga-2: var(--soga-2);
-  --color-malam: var(--malam);
-
-  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-martian), ui-monospace, monospace;
-  --font-display: var(--font-anybody), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-overpass), "Overpass", ui-sans-serif, system-ui, sans-serif;
 }
 
-@import "../styles/tokens.css";
 @import "../styles/base.css";
-@import "../styles/art.css";
-@import "../styles/header.css";
-@import "../styles/query.css";
-@import "../styles/hero.css";
-@import "../styles/game.css";
+@import "../styles/scene.css";
+@import "../styles/wall.css";
+@import "../styles/stop.css";
+@import "../styles/gate.css";
+@import "../styles/ronda.css";
 @import "../styles/closer.css";
-@import "../styles/tools.css";
-@import "../styles/run.css";
-@import "../styles/pipeline.css";
-@import "../styles/also-built.css";
-@import "../styles/answer.css";
-@import "../styles/contact.css";
-@import "../styles/extras.css";
-@import "../styles/benang.css";
+@import "../styles/bar.css";
+@import "../styles/not-found.css";
