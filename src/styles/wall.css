@@ -20,6 +20,10 @@ main {
   background-image: url(/paint/plaster.webp);
   background-size: 25rem;
 }
+/* Older iPhones still let the page be pulled past its end. More of the same paint, which adds no height. */
+.leg:last-child .wall {
+  box-shadow: 0 60vh 0 var(--ground);
+}
 /*
   The light on it. The street is lit from the houses, so the wall is warm along the edge that faces
   them and goes dark towards the corner of the screen, the eaves and the wet foot. It lies over the
@@ -283,6 +287,10 @@ main {
     content: "";
     display: block;
     height: calc(100lvh + 22svh);
+  }
+  /* Nothing comes after the last wall, so the scroll stops as soon as all of it is in view. */
+  .js .leg:last-child .run::after {
+    height: 100lvh;
   }
 }
 

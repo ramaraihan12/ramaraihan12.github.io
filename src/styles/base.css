@@ -16,6 +16,11 @@
 }
 
 @layer base {
+  /* The street ends where it ends. Safari would pull the page past it and show what's behind the walls. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
   html {
     background: var(--road);
     color: var(--chalk);

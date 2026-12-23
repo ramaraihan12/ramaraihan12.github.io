@@ -24,7 +24,7 @@ sys.path[:0] = [HERE, HERE + "/places"]
 import kit, layout, signs
 
 signs.make()
-import lib, houses, shell, sdf
+import lib, houses, shell, sdf, bike
 from lib import *
 
 FAST = "--fast" in sys.argv
@@ -82,12 +82,18 @@ def make(name):
         fill(K, i)
         y = layout.plot(i)[1]
         return K, (y, y + layout.W), 512, 768, (i,)
+    if name == "ronda":
+        kit.seed(200 + layout.RONDA)
+        y = layout.plot(layout.RONDA)[1]
+        importlib.import_module("ronda").build(K)
+        K.world()
+        return K, (y, layout.END + 18), 1024, 1536, (layout.RONDA,)
     i = layout.STOPS.index(name)
     s, y = layout.plot(i)
     kit.seed(200 + i)
     K.side(s, y, 4.7)
     importlib.import_module(name.replace("-", "_")).build(K)
-    K.quad((0, -0.25, 0.104), (8.4, -0.25, 0.104), (8.4, 1.10, 0.104), (0, 1.10, 0.104), "pave", dens=0.8)
+    K.quad((0, 1.10, 0.104), (8.4, 1.10, 0.104), (8.4, -0.25, 0.104), (0, -0.25, 0.104), "pave", dens=0.8)
     K.world()
     return K, (y, y + layout.W), 1024, 1536, (i,)
 
@@ -193,7 +199,7 @@ def run(name):
     if name == "edges":  # the pavement belongs to nobody, so it takes the street light of every house and the name's
         for q in ["gate"] + [
             layout.STOPS[i] if os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else f"fill:{i}" for i in range(18)
-        ]:
+        ] + ["ronda"]:
             k2 = make(q)[0]
             LG["grid"] += [lightobj(l) for l in k2.LIGHTS if l["ch"] == "grid"]
             if q == "gate":
@@ -289,8 +295,11 @@ def run(name):
         im.resize((AR * 2 // 3, AR * 2 // 3), Image.LANCZOS).save(f"{OUT}/{fn}.albedo-s.webp", quality=62, method=6)
     if "--albedo" in sys.argv:
         return log("albedo only")
-    gm, st = geo_streams((V, U, F, E, ms), (ov, of, oc, oe), vl / np.array(vs))
+    rest, vl, parts = parts_out(K, (ov, of, oc, oe), vl)
+    gm, st = geo_streams((V, U, F, E, ms), rest, vl / np.array(vs))
     meta.update(gm)
+    meta["parts"], s2 = parts(np.array(vs))
+    st += s2
     n = write(f"{OUT}/{fn}.geo", meta, st)
     log(
         name,
@@ -314,7 +323,7 @@ def roadall():
     b = 0
     for n in ["gate"] + [
         "fill:%d" % i if not os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else layout.STOPS[i] for i in range(18)
-    ]:
+    ] + ["ronda"]:
         K, *_ = make(n)
         for P in (K.P, K.VC):
             for p in P:
@@ -372,49 +381,69 @@ def roadall():
 
 
 def actors():
-    """things that move, so they carry no baked light: walker, umbrella, rider and bike"""
-    reset(16)
-    parts = {}
-    b, legs = sdf.walker()
+    """things that move through the street, so they carry no baked light: the walker, the umbrella, the bebek and its rider"""
+    sc, bg = reset(48)
+    K = kit.Kit()
+    kit.seed(3)
+    K.world()
+    K.mesh(sdf.walker(), (0, 0, 0), gloss=0.14, name="walker")
 
-    def part(n, f):
-        K = kit.Kit()
-        K.world()
-        K.tf = lambda x, y, z: (x, y, z)
-        f(K)
-        parts[n] = organic(K)
-
-    part("walker", lambda K: K.mesh(b, (0, 0, 0)))
-    part("legL", lambda K: K.mesh(legs[0], (0, 0, 0)))
-    part("legR", lambda K: K.mesh(legs[1], (0, 0, 0)))
-
-    def umb(K):
+    def umb(K):  # round the hand that holds it
         for i in range(8):
             a0, a1 = i * math.pi / 4, (i + 1) * math.pi / 4
             g = []
             for j in range(4):
                 a = a0 + (a1 - a0) * j / 3
                 sg = 1 - 0.06 * math.sin(math.pi * j / 3)
-                g.append([(r * sg * math.cos(a) + 0.14, r * sg * math.sin(a) + 0.2, 2.12 - (r * r) * 0.42) for r in (0, 0.2, 0.42, 0.6)])
+                g.append([(r * sg * math.cos(a), r * sg * math.sin(a), 0.86 - (r * r) * 0.42) for r in (0, 0.2, 0.42, 0.6)])
             m = "cloth1" if i % 2 else "g2"
-            K.patch(g[::-1], m, vc=True, smooth=True, gloss=0.5)
+            K.patch(g[::-1], m, vc=True, smooth=True, gloss=1.0)
             K.patch([[(p[0], p[1], p[2] - 0.006) for p in r] for r in g], m, vc=True, smooth=True)
-        K.tube((0.14, 0.2, 1.24), (0.14, 0.2, 2.18), 0.009, "steel", 5)
+            K.tube((0, 0, 0.62), (0.40 * math.cos(a0), 0.40 * math.sin(a0), 0.785), 0.004, "steel", 3)
+        K.tube((0, 0, -0.06), (0, 0, 0.92), 0.008, "steel", 6)
+        K.tube((0, 0, -0.10), (0, 0, 0.03), 0.014, "woodD", 7)
 
-    part("umbrella", umb)
+    K.part("umbrella", umb)
+    K.part("bike", bike.frame)
+    K.part("flaps", bike.flaps)
+    K.part("wheel", bike.wheel)
+    K.part("visor", bike.visor)
+    K.mesh(bike.rider(), (0, 0, 0), gloss=0.8, name="rider")
+    org = organic(K)
+    vl = np.ones((len(org[0]), 4)) * 0.8
+    vl[:, 0] = shade(K, org, sc, bg)
+    _, _, parts = parts_out(K, org, vl)
+    ps, st = parts(np.ones(4))
+    log("actors", write(OUT + "/actors.geo", {"parts": ps}, st) // 1024, "KB", {p["name"]: p["v"] for p in ps})
 
-    def bike(K):
-        K.mesh(sdf.rider(), (-0.18, 0, 0), -math.pi / 2)
-        houses.moto(K, "g1")
 
-    part("bike", bike)
-    meta = {"parts": {}}
-    st = []
-    for n, (v, f, c, e) in parts.items():
-        m, s = geo_streams((np.zeros((0, 3)),) * 5, (v, f, c, e), np.ones((len(v), 4)) * 0.8)
-        meta["parts"][n] = m
-        st += s
-    log("actors", write(OUT + "/actors.geo", meta, st) // 1024, "KB")
+def shade(K, org, sc, bg):
+    """open sky over each thing on its own, so the folds and the underside are dark: a stand-in for the light it can't bake"""
+    v, f, c, e = org
+    out = np.ones(len(v))
+    for l in list(bg.inputs[0].links):
+        sc.world.node_tree.links.remove(l)
+    bg.inputs[0].default_value = (1, 1, 1, 1)
+    for i, p in enumerate(p for p in K.VC if p.get("part")):
+        s = slice(p["at"], p["at"] + len(p["tri"][0]))
+        F = p["tri"][1]
+        A = np.linalg.norm(np.cross(v[s][F[:, 1]] - v[s][F[:, 0]], v[s][F[:, 2]] - v[s][F[:, 0]]), axis=1)
+        o, li = me("s%d" % i, v[s], F[A > 1e-10])
+        ca = o.data.color_attributes.new("bake", "FLOAT_COLOR", "CORNER")
+        o.data.color_attributes.active_color = ca
+        o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
+        o.data.materials.append(material("white", None))
+        bg.inputs[1].default_value = 1.0
+        select(o)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target="VERTEX_COLORS")
+        x = np.empty(len(li) * 4, "f4")
+        ca.data.foreach_get("color", x)
+        a, n = np.zeros(len(v[s])), np.zeros(len(v[s]))
+        np.add.at(a, li, x.reshape(-1, 4)[:, :3].mean(1))
+        np.add.at(n, li, 1)
+        out[s] = np.clip(a / np.maximum(n, 1) / 0.9, 0.04, 1)
+        o.hide_render = True
+    return out
 
 
 if __name__ == "__main__":

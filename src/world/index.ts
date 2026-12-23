@@ -4,6 +4,8 @@ import { Batch, Board, boxGeo, geo, Gfx, Ropes, Sprites, tubeGeo, type Frame, ty
 import { clamp, ease, mix, V, type V3 } from "./math";
 import { END, plot, PLOT, poles, PROJECTS, STOPS } from "./layout";
 import { paintSign, signFont } from "./sign";
+import { Passers, type Things } from "./passers";
+import { Part, Person } from "./rig";
 import { Sound } from "./sound";
 import { views } from "./views";
 import type { Ctx, Hit, PlaceView, Shot, Stop, ViewModule } from "./view";
@@ -19,6 +21,14 @@ type Chunk = {
   road?: WebGLTexture;
   meta: any;
   boards: Board[];
+  parts: { part: Part; mesh: Mesh }[];
+  /** its textures came in at half size, because it was far away */
+  half?: boolean;
+  /** near enough to have moved this frame */
+  awake?: boolean;
+  /** something happened here that people would look at */
+  stir?: number;
+  hush?: () => void;
   view?: PlaceView;
   mod?: ViewModule;
   plot: number;
@@ -29,6 +39,8 @@ type Chunk = {
 const SKY: V3 = [0.215, 0.25, 0.345],
   GRID: V3 = [1.62, 0.92, 0.42],
   NAME: V3 = [0.9, 1.26, 1.05];
+/** every plot on the street, in order: the projects, and the watch post on the last one */
+const PLOTS = [...PROJECTS, "ronda"];
 const LEVELS: Level[] = [
   { px: 0.5e6, ms: 0, ref: 0.33, cheap: true },
   { px: 0.8e6, ms: 2, ref: 0.35, cheap: true },
@@ -64,12 +76,24 @@ export function createWorld(o: WorldOptions): World {
     gone: any = 0,
     gen = 0;
   let power = true,
+    /** when the motorbike last came along on purpose */
+    met = -99,
+    /** a cut to somewhere far, and how fast the camera is going */
+    blink = 0,
+    speed = 0,
     tog = -99,
+    /** where the visitor stood when the power turned */
+    togY = 0,
     amber = 1,
     exp = 1,
     flash = 0,
+    storm = 0,
+    grumble = 0,
     scores: number[] | null = null,
     asking = 0,
+    askT = -99,
+    /** when the name comes on for the first time */
+    strike = 1e9,
     fade = 1,
     shownStop = 0,
     born = -1,
@@ -80,7 +104,7 @@ export function createWorld(o: WorldOptions): World {
   let chunks: Chunk[] = [],
     road: any,
     far: any,
-    actors: any,
+    actors: Passers | null = null,
     boxes: Batch,
     tubes: Batch,
     wires: Ropes,
@@ -94,55 +118,64 @@ export function createWorld(o: WorldOptions): World {
       .filter((p) => p.lamp)
       .map((p) => [p.x + (p.x < 0 ? 1.42 : -1.42), p.y, 5.86] as V3),
     ask = new Float32Array(52),
+    askTo = new Float32Array(52),
+    askAt = new Float32Array(52),
     wait: (() => void)[] = [];
 
   // ------------------------------------------------------------------ loading, in the order you walk
   const url = (n: string, ext: string) =>
     `${o.assets}${n}.${ext}${small && ext !== "geo" ? "-s" : ""}${ext === "geo" ? "" : ".webp"}`;
-  async function chunk(name: string, at = -1): Promise<Chunk | null> {
+  /** people and movable things: each has a mesh of its own, in the order the bake wrote them */
+  const things = (r: any, still: boolean) =>
+    ((r.meta.parts ?? []) as any[]).map((m) => ({
+      part: m.rig ? new Person(m, still) : new Part(m),
+      mesh: G.mesh(r, m, m.v[0], m.v[1], [
+        [3, true],
+        [2, false],
+        [4, false],
+        [3, false],
+        [4, false],
+        [3, false],
+      ]),
+    }));
+  async function chunk(name: string, at = -1, half = false): Promise<Chunk | null> {
     const my = gen,
       [r, li, al, rd] = await Promise.all([
         geo(url(name, "geo")),
-        G.image(url(name, "light")),
-        G.image(url(name, "albedo")),
+        G.image(url(name, "light"), half),
+        G.image(url(name, "albedo"), half),
         name === "gate" || name === "edges" || name.startsWith("fill") ? null : G.image(url(name, "road")),
       ]);
     if (dead || my !== gen) return null;
     const m = r.meta,
-      skip = o.portrait ? m.anchors.wide : undefined,
-      c: Chunk = { name, y: m.y, meta: m, boards: [], plot: at, ls: new Float32Array(12), vs: new Float32Array(12) };
+      c: Chunk = {
+        name,
+        y: m.y,
+        meta: m,
+        boards: [],
+        parts: [],
+        plot: at,
+        half,
+        ls: new Float32Array(12),
+        vs: new Float32Array(12),
+      };
     if (m.a)
-      c.a = G.mesh(
-        r,
-        m,
-        m.a[0],
-        m.a[1],
-        [
-          [3, true],
-          [2, false],
-          [4, false],
-          [2, true],
-        ],
-        skip,
-      );
+      c.a = G.mesh(r, m, m.a[0], m.a[1], [
+        [3, true],
+        [2, false],
+        [4, false],
+        [2, true],
+      ]);
     if (m.v)
-      c.v = G.mesh(
-        r,
-        m,
-        m.v[0],
-        m.v[1],
-        [
-          [3, true],
-          [2, false],
-          [4, false],
-          [3, false],
-          [4, false],
-        ],
-        skip,
-      );
-    c.light = G.pack(li);
-    c.alb = G.tex(al, { an: small ? 2 : 4 });
-    al.close();
+      c.v = G.mesh(r, m, m.v[0], m.v[1], [
+        [3, true],
+        [2, false],
+        [4, false],
+        [3, false],
+        [4, false],
+      ]);
+    c.parts = things(r, o.reduced);
+    skin(c, li, al);
     if (rd) {
       c.road = G.tex(rd, { mip: false });
       rd.close();
@@ -176,7 +209,14 @@ export function createWorld(o: WorldOptions): World {
           c.boards.push(b);
           return b;
         },
-        power: () => ({ on: power, since: t - tog }),
+        person: (n) => (c.parts.find((x) => x.part instanceof Person && x.part.name === n)?.part as Person) ?? new Person(null),
+        part: (n) => c.parts.find((x) => x.part.name === n)?.part ?? new Part(null),
+        asked: () => ({ on: !!scores, since: t - askT }),
+        light: () => lampOn(p.y + PLOT / 2),
+        power: () => {
+          const e = t - tog - delayAt(p.y + PLOT / 2);
+          return e < 0 ? { on: !power, since: 99 } : { on: power, since: e };
+        },
       };
       c.view = c.mod.create(ctx);
     }
@@ -188,27 +228,50 @@ export function createWorld(o: WorldOptions): World {
       return { c, a: u.a, d, x: V.mul(x, u.r), y: V.mul(y, u.r), k: u.k, neon: u.neon, ch: u.ch };
     });
     tubeList.push(...T);
+    if (at >= 0 && at < PROJECTS.length) wire(at, c);
     chunks.push(c);
     chunks.sort((a, b) => a.y[0] - b.y[0]);
     return c;
+  }
+  function skin(c: Chunk, li: ImageBitmap, al: ImageBitmap) {
+    [c.light, c.alb].forEach((x) => x && G.gl.deleteTexture(x));
+    c.light = G.pack(li);
+    c.alb = G.tex(al, { an: small ? 2 : 4 });
+    al.close();
+  }
+  /** you're getting close: the full size */
+  async function sharpen(c: Chunk) {
+    const my = gen;
+    c.half = false;
+    try {
+      const [li, al] = await Promise.all([G.image(url(c.name, "light")), G.image(url(c.name, "albedo"))]);
+      if (dead || my !== gen || !chunks.includes(c)) return;
+      skin(c, li, al);
+    } catch {
+      c.half = true;
+    }
   }
   function freeChunk(c: Chunk) {
     const gl = G.gl;
     G.freeMesh(c.a);
     G.freeMesh(c.v);
+    c.parts.forEach((x) => G.freeMesh(x.mesh));
+    c.hush?.();
     [c.alb, c.light, c.road].forEach((x) => x && gl.deleteTexture(x));
     c.view?.dispose();
-    if (!c.view) c.boards.forEach((b) => b.free());
+    c.boards.forEach((b) => b.free());
     tubeList = tubeList.filter((x) => x.c !== c);
     chunks = chunks.filter((x) => x !== c);
   }
-  const nameOf = (i: number) => (views[PROJECTS[i]] ? PROJECTS[i] : `fill-${i}`),
-    loading = new Set<number>();
+  const nameOf = (i: number) => (views[PLOTS[i]] ? PLOTS[i] : `fill-${i}`),
+    loading = new Set<number>(),
+    missed = new Map<number, number>();
   async function boot() {
     const my = ++gen;
     chunks = [];
     tubeList = [];
     loading.clear();
+    wired.clear();
     G = new Gfx(o.canvas);
     let n = 0;
     const TOTAL = 11,
@@ -220,7 +283,7 @@ export function createWorld(o: WorldOptions): World {
     tubes = new Batch(G, tubeGeo(), 260, 1);
     wires = new Ropes(G, 3600);
     live = new Ropes(G, 700, [0.52, 0.36, 0.05, 1]);
-    sprites = new Sprites(G, 90);
+    sprites = new Sprites(G, 190);
     const gl = G.gl,
       sfx = small ? "-s" : "",
       img = (f: string) => G.image(o.assets + f).then(step);
@@ -252,11 +315,12 @@ export function createWorld(o: WorldOptions): World {
       chunk(nameOf(1), 1).then(step),
     ]);
     if (dead || my !== gen) return;
-    strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 1, was: true }));
+    strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 0, was: false }));
     loading.add(0).add(1);
     resize();
     start();
     wait.push(() => {
+      if (strike > 1e8) strike = t + 0.55;
       emit("ready", {});
       emit("stage", { loaded: [nameOf(0), nameOf(1)] });
       rest(my);
@@ -267,49 +331,49 @@ export function createWorld(o: WorldOptions): World {
     return geo(o.assets + "actors.geo")
       .then((r) => {
         if (my !== gen || dead) return;
-        const p: any = {};
-        for (const k in r.meta.parts) {
-          const m = r.meta.parts[k];
-          p[k] = G.mesh(r, m, m.v[0], m.v[1], [
-            [3, true],
-            [2, false],
-            [4, false],
-            [3, false],
-            [4, false],
-          ]);
-        }
-        actors = p;
+        const T: Things = {};
+        for (const x of things(r, o.reduced)) T[x.part.name] = x;
+        // one wheel, drawn twice
+        T.wheelF = { part: new Part(null), mesh: T.wheel.mesh };
+        T.wheelB = { part: new Part(null), mesh: T.wheel.mesh };
+        actors = new Passers(T, o.reduced);
       })
       .catch(() => {});
   }
-  /** the rest of the street, nearest first; phones let go of what is far away */
+  /** the street around you, nearest first. What's far away is let go of. */
   async function rest(my: number) {
     while (!dead && my === gen) {
       const y = camY(pos),
-        want = PROJECTS.map((_, i) => i)
+        want = PLOTS.map((_, i) => i)
           .filter((i) => {
             const d = plot(i).y - y;
-            return d > -16 && d < (small ? 44 : 999);
+            return d > -13 && d < (small ? 36 : 78);
           })
           .sort((a, b) => Math.abs(plot(a).y - y) - Math.abs(plot(b).y - y))
           .filter((i) => !loading.has(i));
-      if (small)
-        for (const c of [...chunks])
-          if (c.plot >= 0 && (c.y[0] - y > 62 || c.y[1] - y < -30)) {
-            freeChunk(c);
-            loading.delete(c.plot);
-          }
+      for (const c of [...chunks])
+        if (c.plot >= 0 && (c.y[0] - y > (small ? 46 : 90) || c.y[1] - y < -14)) {
+          freeChunk(c);
+          loading.delete(c.plot);
+        }
+      // the camera never looks back, so a place sharpens as you walk up to it and goes once you're past
+      const blurry = chunks.find((c) => c.half && c.y[0] - y < 20);
+      if (blurry) await sharpen(blurry);
       if (!want.length) {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 150));
         continue;
       }
       const two = want.slice(0, 2);
       two.forEach((i) => loading.add(i));
       await Promise.all(
         two.map((i) =>
-          chunk(nameOf(i), i)
+          chunk(nameOf(i), i, plot(i).y - y > 24)
             .then((c) => c && emit("stage", { loaded: [c.name] }))
-            .catch(() => {}),
+            // a file that didn't arrive is asked for again, a little later each time
+            .catch(() => {
+              missed.set(i, (missed.get(i) ?? 0) + 1);
+              setTimeout(() => loading.delete(i), Math.min(20000, 900 * 2 ** missed.get(i)!));
+            }),
         ),
       );
       await new Promise((r) => setTimeout(r, 30));
@@ -375,6 +439,7 @@ export function createWorld(o: WorldOptions): World {
           I.push(a, a + ny, a + ny + 1, a, a + ny + 1, a + 1);
         }
       }
+    far.spots = m.spots;
     far.ter = {
       n: I.length,
       vao: G.vao(() => {
@@ -388,7 +453,8 @@ export function createWorld(o: WorldOptions): World {
   function hang() {
     const P = poles(),
       top = (i: number, q: number, z = 7.24): V3 => [P[i].x + q, P[i].y, z];
-    for (let i = 0; i < P.length - 1; i++) {
+    // the line ends at the first pole inside the gate: nothing may hang in front of the lit name
+    for (let i = 1; i < P.length - 1; i++) {
       for (const q of [-0.65, -0.3, 0.3, 0.65]) wires.sag(top(i, q), top(i + 1, q), 0.42 + Math.abs(q) * 0.16, 0.01, 14);
       for (const [a, z, s, r] of [
         [0.1, 6.2, 0.75, 0.022],
@@ -402,13 +468,39 @@ export function createWorld(o: WorldOptions): World {
     wires.sag([P[0].x, P[0].y, 7.24], [-11, -36, 8.4], 0.9, 0.012);
     wires.sag([P[1].x, P[1].y, 6.3], [-4.2, 0, 3.42], 0.3, 0.012);
     wires.sag([P[1].x, P[1].y, 7.24], [-24, 30, 9], 1.6, 0.012, 18);
-    PROJECTS.forEach((_, i) => {
-      const p = plot(i),
-        y = p.y + 3.4,
-        k = P.map((q, j) => [Math.abs(q.y - y) + (q.x * p.side < 0 ? 3 : 0), j]).sort((a, b) => a[0] - b[0])[0][1];
-      wires.sag([P[k].x, P[k].y, 6.35], [p.side * 4.35, y, 3.0], 0.28, 0.011, 9);
-      if (i % 3 === 0) wires.sag([P[k].x, P[k].y, 5.8], [p.side * 4.4, y + 2, 2.7], 0.4, 0.009, 9);
-    });
+  }
+  /** Each house's own line, from the nearest pole. It comes down onto the back of the house's sign, so it never crosses a name. */
+  const wired = new Set<number>();
+  function wire(i: number, c: Chunk) {
+    if (wired.has(i)) return;
+    wired.add(i);
+    const P = poles(),
+      p = plot(i),
+      // the name is the biggest thing painted up there
+      area = (q: V3[]) => (Math.min(...q.map((v) => v[2])) > 1.7 ? V.len(V.sub(q[1], q[0])) * V.len(V.sub(q[3], q[0])) : 0),
+      // (a place that hangs its own sign says where it is)
+      sign = [
+        ...(c.meta.signs as { p: V3[] }[]).map((s) => s.p),
+        ...[(c.meta.anchors?.sign ?? []) as V3[]].filter((q) => q.length === 4),
+      ]
+        .filter(area)
+        .sort((a, b) => area(b) - area(a))[0] as V3[] | undefined,
+      ends: V3[] = [
+        [p.side * 4.35, p.y + 3.4, 3.0],
+        [p.side * 4.4, p.y + 5.4, 2.7],
+      ];
+    if (sign) {
+      const x = p.side * (Math.min(...sign.map((q) => Math.abs(q[0]))) + 0.1),
+        z = Math.max(...sign.map((q) => q[2])) - 0.03,
+        ys = sign.map((q) => q[1]),
+        [a, b] = [Math.min(...ys) + 0.12, Math.max(...ys) - 0.12];
+      ends[0] = [x, a, z];
+      ends[1] = [x, b, z];
+    }
+    const k = P.map((q, j) => [Math.abs(q.y - ends[0][1]) + (q.x * p.side < 0 ? 3 : 0), j]).sort((a, b) => a[0] - b[0])[0][1];
+    if (sign && Math.abs(ends[1][1] - P[k].y) < Math.abs(ends[0][1] - P[k].y)) ends.reverse();
+    wires.sag([P[k].x, P[k].y, 6.35], ends[0], sign ? 0.12 : 0.28, 0.011, 9);
+    if (i % 3 === 0) wires.sag([P[k].x, P[k].y, 5.8], ends[1], sign ? 0.12 : 0.4, 0.009, 9);
   }
 
   // ------------------------------------------------------------------ camera
@@ -420,37 +512,42 @@ export function createWorld(o: WorldOptions): World {
       h: 3.9,
       phone: { eye: [-0.2, -11.6, 1.35], at: [0, 0, 3.75], w: 8.7, h: 6.4 },
     },
-    RONDA: Stop = { eye: [0, END - 11, 1.7], at: [-3, END + 6, 3], w: 9, h: 5 };
+    RONDA: Stop = { eye: [2.1, END - 7.2, 1.55], at: [0.1, END + 4, 3.0], w: 8.4, h: 7.8 };
   function stopAt(i: number): { s: Shot; side: number } {
-    if (i <= 0) return { s: small ? GATE.phone! : GATE, side: 1 };
-    if (i >= STOPS.length - 1) return { s: RONDA, side: 1 };
-    const p = plot(i - 1),
+    if (i <= 0) return { s: o.portrait ? GATE.phone! : GATE, side: 1 };
+    const p = i > PROJECTS.length ? { side: 1, y: END } : plot(i - 1),
       n = STOPS[i],
       m = mods[n] || chunks.find((c) => c.name === n)?.mod?.stop;
     if (m) {
       mods[n] = m;
-      return { s: small && m.phone ? m.phone : m, side: p.side };
+      return { s: o.portrait && m.phone ? m.phone : m, side: p.side };
     }
+    if (i > PROJECTS.length) return { s: RONDA, side: 1 };
     return { s: { eye: [-p.side * 1.9, p.y + 0.6, 1.5], at: [p.side * 4.3, p.y + 4, 1.6], w: 6.8, h: 3.6 }, side: p.side };
   }
   /** the part of the picture the page leaves alone, 0..1: the wall takes one side, the bar the lowest strip (scene.css, wall.css) */
   function free(i: number, side: number) {
     if (o.portrait) return [0, 1, 0, 1];
-    if (i < 1) return [0.28, 0.96, 0.02, 0.66];
     const w = o.canvas.clientWidth || innerWidth,
       h = o.canvas.clientHeight || innerHeight,
-      rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
-      wall = Math.min(0.5, clamp(w * 0.36, 25 * rem, 42 * rem) / w),
+      rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    // the words stand under the name, and on a phone on its side next to it
+    if (i < 1) return h <= 32 * rem ? [0.48, 0.98, 0.03, 0.84] : [0.28, 0.96, 0.02, 0.66];
+    // the watch post's walls are the wide ones
+    const wall = Math.min(
+        0.56,
+        (i > PROJECTS.length ? clamp(w * 0.45, 28 * rem, 52 * rem) : clamp(w * 0.36, 25 * rem, 42 * rem)) / w,
+      ),
       foot = 1 - (3.25 * rem) / h;
     return side < 0 ? [0, 1 - wall, 0, foot] : [wall, 1, 0, foot];
   }
-  /** the gate's words stand in the lower left, a fixed size in pixels: the evening is a stop darker there */
+  /** the gate's words stand in the lower left, a fixed size in pixels: the evening is a stop darker there (and in scene.css) */
   const words = (): V3 => [
-    o.portrait ? 0 : 0.74 * clamp(1 - pos * 2.2),
+    o.portrait || free(0, 1)[0] > 0.4 ? 0 : 0.74 * clamp(1 - pos * 2.2),
     340 / (o.canvas.clientWidth || 1440),
     400 / (o.canvas.clientHeight || 900),
   ];
-  type Pose = { p: V3; a: V3; f: number; s: [number, number] };
+  type Pose = { p: V3; a: V3; f: number; s: [number, number]; roll?: number };
   function pose(i: number): Pose {
     const { s, side } = stopAt(i),
       as = G.W / G.H,
@@ -459,6 +556,10 @@ export function createWorld(o: WorldOptions): World {
       k = Math.max(s.h / 2 / (y1 - y0), s.w / 2 / as / (x1 - x0)) / D;
     return { p: s.eye, a: s.at, f: clamp(2 * Math.atan(k), 0.32, 1.32), s: [x0 + x1 - 1, 1 - y0 - y1] };
   }
+  /**
+   * The walk from one place to the next. It looks up the street on the way and turns to the next house before it gets there,
+   * and it's a different walk each time: up under the wires, close past the awnings, or low over the wet road.
+   */
   function along(x: number): Pose {
     const i = clamp(Math.floor(x), 0, STOPS.length - 1),
       u = x - i,
@@ -467,16 +568,34 @@ export function createWorld(o: WorldOptions): World {
     const B = pose(i + 1),
       e = ease(u),
       b = Math.sin(Math.PI * u),
+      turn = i ? ease(clamp(u * 1.14)) : e,
       da = V.norm(V.sub(A.a, A.p)),
       db = V.norm(V.sub(B.a, B.p)),
-      d = V.norm(V.add(V.mix(da, db, e), [0, 1.1 * b, 0.02 * b])),
+      d = V.add(V.mix(da, db, turn), [0, (i ? 1.5 : 1.1) * b, 0.02 * b]),
       p = V.mix(A.p, B.p, i ? e : mix(u, e, 0.6));
+    let wide = 0.14 * b;
     if (!i) p[0] *= 1 - 0.85 * b;
+    else if (i % 3 === 0) {
+      p[2] += 1.75 * b * b;
+      d[2] -= 0.24 * b;
+      wide = 0.2 * b;
+    } else if (i % 3 === 1) {
+      const late = ease(clamp((u - 0.22) / 0.78));
+      p[0] =
+        mix(A.p[0], B.p[0], late) +
+        Math.sign(A.p[0]) * Math.max(0, 2.85 - Math.abs(A.p[0])) * Math.sin(Math.PI * clamp(u / 0.62)) ** 2;
+      p[2] += 0.25 * b;
+    } else {
+      p[2] = mix(p[2], 0.5, b * b);
+      d[2] += 0.16 * b;
+    }
     return {
       p,
-      a: V.add(p, V.mul(d, 10)),
-      f: Math.min(1.36, mix(A.f, B.f, e) + 0.14 * b),
+      a: V.add(p, V.mul(V.norm(d), 10)),
+      f: Math.min(1.36, mix(A.f, B.f, e) + wide),
       s: [mix(A.s[0], B.s[0], e), mix(A.s[1], B.s[1], e)],
+      // it leans into the crossing
+      roll: i ? 0.045 * b * b * Math.sign(B.p[0] - A.p[0]) : 0,
     };
   }
   const camY = (x: number) => {
@@ -494,16 +613,16 @@ export function createWorld(o: WorldOptions): World {
       if (o.reduced) {
         /* steady */
       } else if (power) {
-        // the still that stands in while this loads has the name lit, so the tubes only strike after a power cut
-        const q = tog < -50 ? 9 : e - 0.25,
-          b = i * 0.042 + h * 0.38;
-        v = q < b ? 0 : q < b + 0.5 ? (Math.sin((q - b) * 36 + i) > 0.15 ? 0.6 : 0.03) : 1;
+        // they strike when the picture comes up, and again after a power cut. All are on within two seconds.
+        const q = tog < -50 ? t - strike : e - delayAt(0),
+          b = (i / strokes.length) * 1.1 + h * 0.3;
+        v = q < b ? 0 : q < b + 0.42 ? (Math.sin((q - b) * 36 + i) > 0.15 ? 0.6 : 0.03) : 1;
         if (v === 1 && i === 12) {
           const z = (t * 0.37) % 5;
           if (z < 0.22 && Math.sin(t * 40) > 0) v = 0.35;
         }
       } else {
-        const b = 1.45 + h * 0.6;
+        const b = delayAt(0) + h * 0.5;
         v = e < b ? 1 : e < b + 0.16 ? 0.4 : 0;
       }
       const lit = v > 0.5;
@@ -515,13 +634,33 @@ export function createWorld(o: WorldOptions): World {
     return strokes.length ? sum / strokes.length : 0;
   }
   let nameLv = 0,
-    riderY = 56,
-    riderX = 1.42,
-    walkY = 15;
+    /** ?dbg only: look from anywhere */
+    eyeAt: Pose | null = null;
   function step(dt: number) {
     t += dt;
-    pos = o.reduced ? pos : pos + (target - pos) * (1 - Math.exp(-dt * 11));
-    if (Math.abs(target - pos) < 1e-4) pos = target;
+    if (!o.reduced) {
+      // far away it's a cut: a blink, and you're there. It keeps its eyes shut until the place is built, two seconds at most.
+      if (Math.abs(target - pos) > 1.25) blink = 1;
+      if (blink) {
+        fade = Math.max(0, fade - dt * 7);
+        if (!fade) {
+          pos = target;
+          speed = 0;
+          blink += dt;
+          const i = Math.round(pos) - 1;
+          if (blink > 3 || i < 0 || chunks.some((c) => c.plot === i)) blink = 0;
+        }
+      } else {
+        fade = Math.min(1, fade + dt * 4.5);
+        // a camera has weight: it's slow to start and slow to stop
+        speed += ((target - pos) * 160 - speed * 25.3) * dt;
+        pos += speed * dt;
+        if (Math.abs(target - pos) < 1e-4 && Math.abs(speed) < 1e-3) {
+          pos = target;
+          speed = 0;
+        }
+      }
+    }
     if (o.reduced) {
       const want = clamp(Math.round(target), 0, STOPS.length - 1);
       if (want !== shownStop) {
@@ -537,15 +676,41 @@ export function createWorld(o: WorldOptions): World {
     my += (py - my) * Math.min(1, dt * 3);
     nameLv = nameTubes(dt);
     amber += ((power ? 1 : 0.05) - amber) * Math.min(1, dt * (power ? 2 : 1.3));
+    // each house that goes, or comes back, can be heard
+    for (let r = 0; r < 10; r++) {
+      const d = delayAt(togY + r * 8.4 + 0.1) - (t - tog);
+      if (d <= 0 && d > -dt && !o.reduced) sound.play("relay", r);
+    }
     exp += ((power ? 1 : 1.38) - exp) * Math.min(1, dt * (power ? 1.6 : 0.6));
+    // the storm is behind the mountain by now: a glow in the clouds, and the sound of it seconds later
+    if (!o.reduced && t > storm) {
+      if (storm && t - tog > 6) {
+        flash = Math.max(flash, 0.1);
+        grumble = t + 2.6 + Math.random() * 1.8;
+      }
+      storm = t + 45 + Math.random() * 50;
+    }
+    if (grumble && t > grumble) {
+      grumble = 0;
+      sound.play("thunder");
+    }
     flash = flash < 0.002 ? 0 : flash * Math.exp(-dt * (flash > 0.25 ? 5 : 9));
     asking += ((scores ? 1 : 0) - asking) * Math.min(1, dt * 3);
+    if (asking > 0.01) {
+      // the best answer lights first, the others after it, each as bright as its note is close
+      const k = o.reduced ? 1 : Math.min(1, dt * 7);
+      for (let i = 0; i < 51; i++) if (scores && (o.reduced || t - askT > 0.5 + askAt[i])) ask[i] += (askTo[i] - ask[i]) * k;
+    }
     boxes.reset();
     tubes.reset();
     live.reset();
     sprites.reset();
     const y = camY(pos);
-    for (const c of chunks) if (c.view && c.y[1] > y - 8 && c.y[0] < y + 34) c.view.step(dt, t);
+    for (const c of chunks)
+      if ((c.awake = c.y[1] > y - 8 && c.y[0] < y + 34)) {
+        crowd(c, dt);
+        c.view?.step(dt, t);
+      }
     for (const u of tubeList) {
       if (u.a[1] > y + 60 || u.a[1] < y - 14) continue;
       const v = u.k != null ? strokes[u.k].v : u.c.view ? u.c.view.light(u.ch) : power ? 1 : 0;
@@ -568,36 +733,63 @@ export function createWorld(o: WorldOptions): World {
           );
         }
     });
-    // the evening's traffic: a motorbike now and then, someone walking home. Nobody passes between a held camera and its place:
-    // the bike goes round behind the camera, waits while the camera itself is on the road, and the walker is gone by the second stop.
-    {
+    if (asking > 0.05 && far?.spots)
+      for (let i = 0; i < 51; i++)
+        if (ask[i] > 0.4) sprites.put(far.spots[i], 8 * ask[i], [1, 0.66, 0.3], 0.3 * asking * ask[i] ** 2);
+    // the evening's traffic. Nobody passes between a held camera and its place: the bike goes round behind the camera,
+    // slows to a crawl until it's out of the way, and the walker is gone by the second stop.
+    if (actors) {
       const eye = stopAt(Math.round(pos)).s.eye,
-        gap = riderY - y,
-        lane = pos < 0.12 ? 1.42 : pos < 0.5 ? 2.2 : Math.abs(eye[0]) < 0.5 ? 2.9 : eye[0] + Math.sign(eye[0]) * 0.95,
-        wait = pos > 0.12 && Math.abs(riderX - lane) > 0.25 && gap > 5 && gap < 13;
-      riderX += (lane - riderX) * (Math.abs(gap) > 60 ? 1 : Math.min(1, dt * 1.6));
-      if (o.reduced) riderY = 1e9;
-      else {
-        if (!wait) riderY -= dt * 7.2;
-        if (riderY < -234) riderY = 96;
+        gap = actors.bikeY - y,
+        lane =
+          pos < 0.12
+            ? 1.42
+            : pos < 0.5
+              ? 2.2
+              : Math.abs(eye[0]) < 0.5
+                ? 2.9
+                : clamp(eye[0] + Math.sign(eye[0]) * 0.95, -3.2, 3.2),
+        away = Math.abs(pos - Math.round(pos));
+      // you set off, still looking at a house: now and then he is just then riding down the street towards you
+      if (pos > 0.9 && away > 0.004 && away < 0.09 && Math.abs(target - pos) > 0.05 && t - met > 18 && (gap < 4 || gap > 40)) {
+        met = t;
+        actors.bikeY = y + 31;
+        actors.bikeX = lane;
       }
-      if (o.reduced) walkY = 13;
-      else {
-        walkY -= dt * 0.92;
-        if (walkY < -45) walkY = 15;
+      const hold = pos > 0.12 && Math.abs(actors.bikeX - lane) > 0.25 && gap > 5 && gap < 13;
+      actors.step(dt, t, lane, hold, pos < 1.02, y);
+      actors.lights(sprites, t, lastF?.cam ?? stopAt(0).s.eye, small);
+      if (sound.on) {
+        const d = Math.abs(actors.bikeY - y);
+        sound.mix(nameLv * clamp(1 - pos), clamp(1 - d / 34) ** 2, (actors.bikeY - y) / Math.max(4, d));
       }
-      if (pos > 1.02) walkY = 15;
-    }
-    if (riderY > -34 && riderY < 90) sprites.put([riderX, riderY - 0.66, 1.0], 0.85, [1, 0.9, 0.68], 1.25);
-    if (sound.on) {
-      const d = Math.abs(riderY - y);
-      sound.mix(nameLv * clamp(1 - pos), clamp(1 - d / 34) ** 2, (riderY - y) / Math.max(4, d));
     }
   }
+  /** people live their own lives, and look up when something happens in front of them */
+  function crowd(c: Chunk, dt: number) {
+    if (!c.parts.length) return;
+    if (!c.hush && c.view) {
+      const s = o.sim(c.name);
+      if (s) c.hush = s.subscribe(() => (c.stir ??= t));
+    }
+    const h = c.stir != null ? (c.view?.hits() as Hit[])?.[0] : undefined,
+      at = h?.p ?? h?.line?.[Math.floor(h.line.length / 3)];
+    c.parts.forEach(({ part: p }, i) => {
+      if (!(p instanceof Person)) return;
+      // nobody turns at the same moment
+      const late = 0.12 + ((i * 0.37 + c.plot * 0.21) % 0.5);
+      if (at && t - c.stir! >= late && t - c.stir! - dt < late) p.glance(at, 1.2 + ((i * 0.7) % 1.1));
+      p.step(dt);
+    });
+    if (c.stir != null && t - c.stir > 3.5) c.stir = undefined;
+  }
+  /** how long after the switch the power turns at y: gridAt() in shaders.ts */
+  function delayAt(y: number) {
+    const r = Math.min(9, Math.floor(Math.abs(y - togY) / 8.4));
+    return power ? 1.4 + (9 - r) * 0.1 : 0.2 + r * 0.14;
+  }
   const lampOn = (y: number) => {
-    const d = 1.25 + Math.floor((78 - y) / 8.4) * 0.07,
-      e = t - tog;
-    return power === e > d ? 1 : 0;
+    return power === t - tog > delayAt(y) ? 1 : 0;
   };
 
   // ------------------------------------------------------------------ drawing
@@ -608,13 +800,16 @@ export function createWorld(o: WorldOptions): World {
     L.push([[0, -0.6, 4.8], V.mul(NAME, 6 * nameLv)]);
     for (const c of chunks) if (c.view?.lamps && c.view.light("A") > 0) L.push(...c.view.lamps());
     L.sort((a, b) => V.len(V.sub(a[0], at)) - V.len(V.sub(b[0], at)));
+    room(prog, L, 1);
+  }
+  function room(prog: any, L: [V3, V3][], sky: number) {
     for (let i = 0; i < 4; i++) {
       P1.set(L[i]?.[0] ?? [0, 0, 99], i * 3);
       C1.set(L[i]?.[1] ?? [0, 0, 0], i * 3);
     }
     G.gl.uniform3fv(prog.u("uP1"), P1);
     G.gl.uniform3fv(prog.u("uC1"), C1);
-    G.gl.uniform3fv(prog.u("uSkyL"), SKY);
+    G.gl.uniform3fv(prog.u("uSkyL"), V.mul(SKY, sky));
   }
   function seenBy(f: Frame, lo: number[], hi: number[]) {
     const m = f.vp!;
@@ -632,7 +827,7 @@ export function createWorld(o: WorldOptions): World {
     return false;
   }
   function frame() {
-    const c = along(pos),
+    const c = eyeAt ?? along(pos),
       sw = o.reduced ? 0 : 1,
       r = V.norm(V.cross(V.sub(c.a, c.p), [0, 0, 1]));
     const cam = V.add(c.p, [
@@ -645,16 +840,17 @@ export function createWorld(o: WorldOptions): World {
       at: c.a,
       fov: c.f,
       shift: c.s,
+      roll: c.roll,
       t: o.reduced ? 8 : t,
-      grid: [t - tog, power ? 1 : -1],
+      grid: [t - tog, power ? 1 : -1, togY],
       amber,
       flash,
-      bike: [riderX, riderY - 0.7, 1.0, riderY > -40 && riderY < 92 ? 3.2 : 0],
+      bike: actors?.bikeNear ? [...actors.lamp, 3.2] : [0, 0, 0, 0],
       exp: 1.52 * exp,
       rain: o.reduced ? 0 : 1,
       lamp: nameLv,
       fade,
-      dark: words(),
+      dark: eyeAt ? [0, 1, 1] : words(),
     };
     G.camera(f);
     const near = [...chunks].sort(
@@ -717,6 +913,21 @@ export function createWorld(o: WorldOptions): World {
           gl.bindVertexArray(k.v.vao);
           gl.drawElements(gl.TRIANGLES, k.v.n, k.v.type, 0);
         }
+      if (vis.some((k) => k.parts.length)) {
+        p = G.shade("man", f, mir);
+        for (const k of vis)
+          if (k.parts.length && !(mir && cheap && k.y[0] - cam[1] > 14)) {
+            lit(p, k, k.vs);
+            for (const x of k.parts)
+              if (!x.part.hidden) {
+                gl.uniform3fv(p.u("uLo"), x.mesh.lo);
+                gl.uniform3fv(p.u("uHi"), x.mesh.hi);
+                gl.uniformMatrix4fv(p.u("uB"), false, x.part.bones);
+                gl.bindVertexArray(x.mesh.vao);
+                gl.drawElements(gl.TRIANGLES, x.mesh.n, x.mesh.type, 0);
+              }
+          }
+      }
       p = G.shade("sign", f, mir);
       gl.uniform1i(p.u("tX"), 0);
       gl.uniform1i(p.u("tL"), 1);
@@ -733,8 +944,26 @@ export function createWorld(o: WorldOptions): World {
       p = G.shade("dyn", f, mir);
       borrow(p, [cam[0], cam[1] + 5, 2]);
       boxes.draw();
+      for (const k of chunks)
+        if (k.view?.draw && k.awake) {
+          // every place starts with the street's own lamps: the last one may have put up others
+          const lit = (n: string) => {
+            p = G.shade(n, f, mir);
+            if (n !== "sign") borrow(p, [cam[0], cam[1] + 5, 2]);
+            return p;
+          };
+          lit("dyn");
+          k.view.draw({
+            mirror: !!mir,
+            frame: f,
+            use: lit,
+            room: (lamps, sky = 1) => room(p, lamps, sky),
+          });
+        }
+      p = G.shade("dyn", f, mir);
+      borrow(p, [cam[0], cam[1] + 5, 2]);
       tubes.draw();
-      if (actors) movers(f, mir);
+      if (actors) movers(actors, f, mir);
       if (!mir) {
         p = G.shade("road", f, 0);
         gl.uniform3f(p.u("uRd"), road.y[0], road.y[1], road.x);
@@ -781,6 +1010,7 @@ export function createWorld(o: WorldOptions): World {
       gl.uniform3fv(p.u("uSkyL"), V.mul(SKY, 1.7));
       gl.uniform4fv(p.u("uAsk"), ask);
       gl.uniform1f(p.u("uAsking"), asking);
+      gl.uniform1f(p.u("uWalk"), pos / (STOPS.length - 1));
       for (const u of far)
         if (!(mir && cheap)) {
           gl.bindVertexArray(u.vao);
@@ -824,42 +1054,22 @@ export function createWorld(o: WorldOptions): World {
     lastF = f;
   }
   let lastF: Frame | null = null;
-  function movers(f: Frame, mir: number) {
+  function movers(a: Passers, f: Frame, mir: number) {
     const gl = G.gl,
-      p = G.shade("part", f, mir),
-      put = (m: Mesh, M: number[]) => {
-        gl.uniformMatrix4fv(p.u("uM"), false, M);
-        gl.uniform3fv(p.u("uLo"), m.lo);
-        gl.uniform3fv(p.u("uHi"), m.hi);
-        gl.bindVertexArray(m.vao);
-        gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+      p = G.shade("part", f, mir);
+    a.draw(
+      ({ part, mesh }, wind, bike) => {
+        gl.uniform1f(p.u("uGlow"), bike ? 1 : 0);
+        gl.uniform3fv(p.u("uWind"), wind);
+        gl.uniform3fv(p.u("uLo"), mesh.lo);
+        gl.uniform3fv(p.u("uHi"), mesh.hi);
+        gl.uniformMatrix4fv(p.u("uB"), false, part.bones);
+        gl.bindVertexArray(mesh.vao);
+        gl.drawElements(gl.TRIANGLES, mesh.n, mesh.type, 0);
       },
-      w = t * 5.4,
-      bob = o.reduced ? 0 : Math.abs(Math.sin(w * 0.5)) * 0.022;
-    const put2 = (m: any, q: any) => put({ ...m, lo: q.lo, hi: q.hi }, q.M);
-    if (walkY > -16 && pos < 1.02) {
-      const at: V3 = [2.78, walkY, 0];
-      borrow(p, [at[0], at[1], 1.3]);
-      const turn = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, at[0], at[1], bob, 1];
-      put(actors.walker, turn);
-      put(actors.umbrella, turn);
-      for (const [k, ph] of [
-        ["legL", 0],
-        ["legR", Math.PI],
-      ] as const) {
-        const a = o.reduced ? 0.2 : Math.sin(w * 0.5 * 1 + ph) * 0.42,
-          c = Math.cos(a),
-          s = Math.sin(a),
-          h = 0.86;
-        put(actors[k], [-1, 0, 0, 0, 0, -c, s, 0, 0, s, c, 0, at[0], at[1] - s * h, h - c * h, 1]);
-      }
-    }
-    if (riderY > -34 && riderY < 92) {
-      borrow(p, [riderX, riderY, 1]);
-      const l = Math.sin(t * 1.1) * 0.035;
-      put(actors.bike, [0, -1, 0, 0, Math.cos(l), 0, Math.sin(l), 0, -Math.sin(l), 0, Math.cos(l), 0, riderX, riderY, 0, 1]);
-    }
-    void put2;
+      (at) => borrow(p, at),
+      pos < 1.02,
+    );
   }
 
   // ------------------------------------------------------------------ running, slowing down, stopping
@@ -874,9 +1084,16 @@ export function createWorld(o: WorldOptions): World {
     if (wait.length) wait.splice(0).forEach((f) => f());
     if (++seen > 30 && raw < 400) {
       avg += (raw - avg) * 0.05;
-      slow = avg > 21.5 ? slow + 1 : Math.max(0, slow - 2);
-      if (slow > 45 && level > 0 && !fixed) {
-        level--;
+      slow = avg > limit ? slow + 1 : Math.max(0, slow - 2);
+      if (slow > 45 && !fixed && (level > 0 || capped())) {
+        if (level > 0) {
+          before ??= { level, avg };
+          level--;
+        } else {
+          // the phone itself holds the page at 30 (low power mode does), whatever we draw: then it may as well look good
+          level = before!.level;
+          limit = 40;
+        }
         slow = 0;
         seen = -20;
         avg = 16;
@@ -885,6 +1102,9 @@ export function createWorld(o: WorldOptions): World {
       }
     }
   }
+  let limit = 21.5,
+    before: { level: number; avg: number } | null = null;
+  const capped = () => limit < 40 && !!before && avg > 31 && avg < 36 && before.avg > 31 && before.avg < 36;
   const fixed = typeof location !== "undefined" && /[?&]q=\d/.test(location.search);
   if (fixed) level = +location.search.match(/[?&]q=(\d)/)![1];
   function start() {
@@ -901,9 +1121,12 @@ export function createWorld(o: WorldOptions): World {
     running = true;
     last = 0;
     raf = requestAnimationFrame(loop);
+    sound.hush(false);
   }
   function stop() {
     running = false;
+    sound.mix(0, 0, 0);
+    if (document.hidden) sound.hush(true);
     cancelAnimationFrame(raf);
   }
   function size() {
@@ -959,7 +1182,7 @@ export function createWorld(o: WorldOptions): World {
             const q = S(h.p!);
             if (q[2] < 0) continue;
             d = Math.hypot(x - q[0], y - q[1]);
-            r = Math.max(22, ((h.r! * m[5]) / q[2]) * R.height * 0.5);
+            r = Math.max(22, ((h.r! * Math.hypot(m[1], m[5], m[9])) / q[2]) * R.height * 0.5);
           }
           if (d < r && d / r < bd) {
             bd = d / r;
@@ -1020,7 +1243,8 @@ export function createWorld(o: WorldOptions): World {
       return;
     const h = hitAt(e.clientX, e.clientY);
     if (h) {
-      o.sim(h.c.name)?.act(h.id);
+      if (h.c.view?.tap) h.c.view.tap(h.id);
+      else o.sim(h.c.name)?.act(h.id);
       return;
     }
     const i = plotAt(e.clientX, e.clientY);
@@ -1065,8 +1289,6 @@ export function createWorld(o: WorldOptions): World {
     if (level > 0) level--;
     tog = -99;
     born = -1;
-    riderY = 56;
-    walkY = 15;
     run();
   });
   const run = () =>
@@ -1090,14 +1312,26 @@ export function createWorld(o: WorldOptions): World {
       if (a.power !== undefined && a.power !== power) {
         power = a.power;
         tog = t;
+        togY = camY(pos);
         sound.play("breaker");
         if (!power && !o.reduced) flash = 0.45;
         if (o.reduced) tog = t - 20;
       }
     },
     ask(s) {
+      if (!s && !scores) return;
       scores = s;
-      if (s) for (let i = 0; i < 51; i++) ask[i] = clamp(s[i] ?? 0);
+      askT = t;
+      if (!s) return;
+      const lo = Math.min(...s),
+        hi = Math.max(...s);
+      ask.fill(0);
+      s.map((v, i) => [v, i])
+        .sort((a, b) => b[0] - a[0])
+        .forEach(([v, i], n) => {
+          askTo[i] = clamp((v - lo) / (hi - lo || 1)) ** 2.4;
+          askAt[i] = n * 0.045;
+        });
     },
     resize,
     on(type, fn) {
@@ -1136,8 +1370,29 @@ export function createWorld(o: WorldOptions): World {
           get chunks() {
             return chunks;
           },
+          get actors() {
+            return actors;
+          },
           frame,
           step,
+          stand: (p: V3 | null, a: V3, f = 0.6, s: [number, number] = [0, 0]) => {
+            eyeAt = p && { p, a, f, s };
+          },
+          /** the evening before the name comes on: for the stills */
+          unlit: () => {
+            strike = 1e9;
+          },
+          used: () => ({
+            boxes: boxes.n,
+            tubes: tubes.n,
+            ropes: live.n,
+            wires: wires.n,
+            sprites: sprites.n,
+            chunks: chunks.length,
+          }),
+          gate: GATE,
+          halt: () => stop(),
+          go: () => start(),
           lose: () => {
             const x = G.gl.getExtension("WEBGL_lose_context")!;
             x.loseContext();

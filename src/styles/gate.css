@@ -3,9 +3,6 @@
   line-height: 1;
   letter-spacing: -0.02em;
 }
-.gate-name span {
-  display: inline-block;
-}
 .gate-role {
   font-weight: 900;
   letter-spacing: -0.035em;
@@ -24,15 +21,6 @@
 /* Wide screens: no wall here, only words on the dark road, low on the left. */
 @media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) {
   .gate {
-    /*
-      Where the gate's lit name is in the picture. The h1 stands in for it until it's there, so if the
-      scene's framing changes, change these: the left edge, the two baselines, and the size as a
-      multiple of the h1's own (cap height is 0.7 of the font size).
-    */
-    --lit-x: 35.5vw;
-    --lit-1: 26svh;
-    --lit-2: 44svh;
-    --lit-scale: 5;
     --small: 4.3svh;
     --x: clamp(1.5rem, 2.6vw, 2.75rem);
     --y: min(58svh, 100svh - var(--bar) - 19.5rem);
@@ -65,21 +53,6 @@
   .gate-name {
     font-size: var(--small);
     white-space: nowrap;
-  }
-  .gate-name span {
-    /* The baseline is 0.75 of a line down. Scaling around it keeps the two baselines easy to aim. */
-    transform-origin: 0 75%;
-  }
-  .gate-name span:first-child {
-    --to: translate(calc(var(--lit-x) - var(--x)), calc(var(--lit-1) - var(--y) - 0.75em)) scale(var(--lit-scale));
-  }
-  .gate-name span:last-child {
-    /* 2.96em is how far along the line the second word starts. */
-    --to: translate(calc(var(--lit-x) - var(--x) - 2.96em), calc(var(--lit-2) - var(--y) - 0.75em)) scale(var(--lit-scale));
-  }
-  html:not([data-lit]) .gate-name span {
-    transform: var(--to);
-    text-shadow: none;
   }
   .gate .wall-in > .gate-role {
     margin-top: 0.35rem;
@@ -114,26 +87,6 @@
     display: none;
   }
 }
-@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) and (prefers-reduced-motion: no-preference) {
-  /* The lit letters come on where these were, so these come down and make room. */
-  [data-lit] .gate-name span {
-    transition: transform 0.85s cubic-bezier(0.6, 0, 0.15, 1);
-  }
-  [data-lit] .gate-name span:first-child {
-    transition-delay: 0.06s;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-lit] .gate-name {
-    animation: gate-in 0.5s;
-  }
-}
-@keyframes gate-in {
-  from {
-    opacity: 0;
-  }
-}
-
 .work p {
   margin-top: 0.7rem;
 }
@@ -232,9 +185,7 @@
 /* A phone on its side: the same words, higher up, on a shade of their own. */
 @media (min-aspect-ratio: 1001/1000) and (max-height: 32rem) and (min-width: 40.01rem) {
   .gate {
-    --lit-x: 56vw;
     --small: 8svh;
-    --lit-scale: 2.4;
     --x: max(1.1rem, env(safe-area-inset-left));
     --y: 9svh;
   }

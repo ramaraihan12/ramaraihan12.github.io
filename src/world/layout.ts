@@ -37,5 +37,9 @@ export function poles() {
     s = -s;
     y += 10.3;
   }
+  // this one stands between two shops, clear of the fruit stall's front
+  out[5] = { ...out[5], y: 41.25 };
+  // the last one stands aside, so nothing cuts the hill in two
+  out[out.length - 1] = { ...out[out.length - 1], x: 5.5, y: 85.8 };
   return out;
 }

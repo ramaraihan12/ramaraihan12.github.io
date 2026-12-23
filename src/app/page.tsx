@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Bar } from "@/components/bar";
 import { Gate, Work } from "@/components/gate";
+import { GateStill } from "@/components/gate-still";
 import { Ask, Contact, Ronda } from "@/components/ronda";
 import { Scene } from "@/components/scene";
 import { Stop } from "@/components/stop";
@@ -19,7 +20,7 @@ const lines = Object.fromEntries(projectStops.map((s) => [s.name, s.line]));
 export default function Home() {
   return (
     <>
-      <Scene stills={stills} />
+      <Scene>{stills && <GateStill />}</Scene>
       <main id="main">
         <Gate />
         <Work />

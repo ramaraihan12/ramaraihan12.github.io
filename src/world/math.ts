@@ -25,9 +25,10 @@ export const mul4 = (a: Float32Array, b: Float32Array) => {
     }
   return o;
 };
-export function look(p: V3, t: V3) {
+export function look(p: V3, t: V3, roll = 0) {
   const f = V.norm(V.sub(t, p)),
-    s = V.norm(V.cross(f, [0, 0, 1])),
+    s0 = V.norm(V.cross(f, [0, 0, 1])),
+    s = V.add(V.mul(s0, Math.cos(roll)), V.mul(V.cross(s0, f), Math.sin(roll))),
     u = V.cross(s, f);
   return {
     m: new Float32Array([

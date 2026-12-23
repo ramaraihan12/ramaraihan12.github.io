@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { stops } from "@/places/paint";
 import { loadSim, setHere, setLive, simNow } from "@/lib/live";
 import { goToPlace, onWalk, PORTRAIT, REDUCED, sync } from "@/lib/street";
 import { loadWorld, type World } from "@/lib/world-api";
 
 type Props = {
-  /** Whether public/world has the two stills yet. */
-  stills: boolean;
+  /** What's there until the street is up. */
+  children?: ReactNode;
 };
 
 /**
  * The street behind the page. A still image first, then the canvas fades in over it once the scene
  * has drawn a good frame. If it never does, or the graphics context dies, the still stays.
  */
-export function Scene({ stills }: Props) {
+export function Scene({ children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** A new canvas for every start: a phone turned on its side needs another framing. */
   const [take, setTake] = useState(0);
@@ -105,18 +105,11 @@ export function Scene({ stills }: Props) {
 
   useEffect(() => {
     document.documentElement.dataset.world = state;
-    if (state === "on") document.documentElement.dataset.lit = "";
   }, [state]);
 
   return (
     <div className="scene" aria-hidden="true">
-      {stills ? (
-        <picture>
-          <source media={PORTRAIT} srcSet="/world/still-tall.webp" />
-          { }
-          <img className="scene-still" src="/world/still-wide.webp" alt="" fetchPriority="high" decoding="async" />
-        </picture>
-      ) : null}
+      {children}
       <canvas key={take} ref={canvas} className="scene-canvas" />
     </div>
   );

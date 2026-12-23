@@ -1,10 +1,11 @@
 import type { Ctx, Hit, PlaceView, ViewModule } from "@/world/view";
 import { clamp, ease, mix, V, type V3 } from "@/world/math";
+import type { Move } from "@/world/rig";
 import { signFont } from "@/world/sign";
 import { BACK, OUT, type WarungState } from "./sim";
 /**
  * What you see is the sim's state and nothing else:
- *   each sale waiting on the device = one receipt pegged to the string under the eave
+ *   each sale waiting on the device = one receipt, which bu Sri hooks onto the string under the eave
  *   the wire from the eave to the pole = the internet; the visitor can snap it
  *   the lit counter on the pole = the shop's books, somewhere else
  */
@@ -156,13 +157,94 @@ export const view: ViewModule = {
       }
       led.paint(lx);
     };
-    let warnT = 0,
+    // ---- bu Sri and her customer
+    const sri = c.person("sri"),
+      pak = c.person("pak"),
+      glass = c.part("glass"),
+      A = a.at as Record<string, V3> & { stick: V3[] },
+      floor = a.floor as Record<string, V3>,
+      saucer = glass.home(),
+      grip: V3 = V.add(saucer, [0, 0, 0.055]);
+    let drinks = 0,
+      tip = 0,
+      sip = 0;
+    const drink = (): Move[] => [
+      { to: grip, side: "R", look: grip, hold: 0.15, then: () => (drinks = 1) },
+      { to: () => V.add(pak.mouth(), [0, 0, -0.045]), side: "R", look: null, hold: 1.5, pace: 0.8, then: () => (sip = 1.3) },
+      { to: grip, side: "R", look: grip, hold: 0.12, pace: 0.85, then: () => (drinks = 0) },
+      { to: null, side: "R", look: null },
+    ];
+    pak.habits([
+      drink,
+      () => [{ to: null, side: "R", hold: 1.6, look: A.till }],
+      drink,
+      () => [{ to: null, hold: 2, look: [0.5, 9, 0.6] }],
+    ]);
+    sri.habits([
+      () => [
+        { to: A.eggs, side: "L", hold: 0.7, look: A.eggs },
+        { to: V.add(A.eggs, [0, 0.12, 0.01]), side: "L", hold: 0.5, look: A.eggs },
+        { to: null, side: "L" },
+      ],
+      () => [
+        { to: A.counter, side: "R", look: A.counter, pace: 1.1 },
+        { to: V.add(A.counter, [0.05, 0.16, 0]), side: "R", look: A.counter, pace: 1.6 },
+        { to: V.add(A.counter, [0.02, -0.1, 0]), side: "R", look: A.counter, pace: 1.6 },
+        { to: null, side: "R" },
+      ],
+      () => [
+        { go: floor.till, to: A.till, side: "R", look: A.till, hold: 0.9 },
+        { go: null, to: null, side: "R", hold: 0.3 },
+      ],
+      () => [{ to: null, hold: 1.8, look: () => V.add(pak.mouth(), [0, 0, 0.1]) }],
+    ]);
+    // each receipt has a peg for as long as it hangs; the pegs nearest to her fill first
+    const pegOf = new Map<number, number>(),
+      hung = new Map<number, number>(),
+      pegs = [7, 6, 8, 5, 9, 4, 10, 3, 11, 2, 1, 0];
+    const born = new Map<number, V3>(),
+      grown = new Map<number, number>();
+    let queue: number[] = [],
+      slip: number | null = null,
+      lift = 0,
+      stickUp = 0;
+    const foot = A.stick[0],
+      head = A.stick[1],
+      LONG = V.len(V.sub(head, foot)),
+      spot = (id: number): V3 => {
+        const p = peg(pegOf.get(id) ?? 7);
+        return [p[0], clamp(p[1], sri.hand("R")[1] - 1.05, sri.hand("R")[1] + 1.05), p[2]];
+      };
+    const next = () => {
+      const id = queue[0],
+        pace = queue.length > 2 ? 3 : 1.9;
+      sri.do([
+        { go: floor.till, to: A.slot, side: "R", look: A.slot, pace, then: () => (slip = id) },
+        { go: null, to: V.mix(foot, head, 0.32), side: "R", look: head, pace, hold: 0.02, then: () => (lift = 1) },
+        {
+          to: A.lift,
+          side: "R",
+          look: () => spot(id),
+          pace,
+          hold: 0.55 / Math.sqrt(pace),
+        },
+        {
+          to: V.mix(foot, head, 0.32),
+          side: "R",
+          look: null,
+          pace,
+          then: () => (lift = 0),
+        },
+        { to: null, side: "R" },
+      ]);
+    };
+    let dark = false,
+      warnT = 0,
       ign = 0,
       books = 0,
       rung = 0,
-      waiting = 0,
       B = 0,
-      drop: number[] = [];
+      out = 0;
     const drips = Array.from({ length: c.reduced ? 0 : c.small ? 12 : 26 }, (_, i) => ({
       u: (i + Math.sin(i * 7.3) * 0.4) / 26,
       t: (i * 0.377) % 1,
@@ -237,34 +319,100 @@ export const view: ViewModule = {
           ledKey = l;
           paintLed(books, warnT > 0);
         }
-        // receipts drop onto the string, one per waiting sale
-        while (drop.length < s.waiting.length) drop.push(0);
-        if (s.waiting.length < waiting) drop = drop.slice(waiting - s.waiting.length);
-        waiting = s.waiting.length;
+        // a receipt comes out of the till; she takes it and hooks it on the string with her stick
         const trip = s.trip;
-        s.waiting.forEach((id, i) => {
-          drop[i] = Math.min(1, (drop[i] || 0) + dt * 3.2);
-          const e = c.reduced ? 1 : ease(drop[i]),
-            p = peg(i),
-            sent = trip?.ids.includes(id),
-            sw = c.reduced ? 0 : Math.sin(t * 1.7 + id) * 0.05 + (1 - e) * 0.5,
-            y = mix(-0.75, 0, e);
+        for (const id of [...pegOf.keys()])
+          if (!s.waiting.includes(id)) {
+            pegOf.delete(id);
+            hung.delete(id);
+            queue = queue.filter((q) => q !== id);
+            if (slip === id) slip = null;
+          }
+        for (const id of s.waiting)
+          if (!pegOf.has(id)) {
+            const used = new Set(pegOf.values());
+            pegOf.set(id, pegs.find((q) => !used.has(q)) ?? 7);
+            hung.set(id, 0);
+            if (c.reduced) hung.set(id, 1);
+            else queue.push(id);
+          }
+        if (s.rung > out && !c.reduced && on)
+          sri.do([
+            { to: A.till, go: floor.till, side: "R", look: A.till, pace: 2 },
+            { to: null, go: null, side: "R" },
+          ]);
+        out = s.rung;
+        if (queue.length && sri.idle) next();
+        stickUp += (lift - stickUp) * Math.min(1, dt * 9);
+        // the stick: it leans by the shelf, or it is in her hand and points at the peg
+        const R = sri.hand("R"),
+          goal = slip != null ? spot(slip) : head,
+          dir = V.norm(V.mix(V.norm(V.sub(head, foot)), V.norm(V.sub(goal, R)), ease(stickUp))),
+          far = Math.min(LONG * 0.94, V.len(V.sub(goal, R))),
+          tipAt = lift ? V.add(R, V.mul(dir, mix(LONG * 0.68, far, ease(stickUp)))) : head,
+          mid2 = V.sub(tipAt, V.mul(dir, LONG / 2)),
+          sx = V.norm(V.cross(dir, [1, 0, 0])),
+          sy = V.cross(dir, sx);
+        S.put(V.mul(sx, 0.017), V.mul(sy, 0.017), V.mul(dir, LONG), mid2, [0.42, 0.29, 0.13]);
+        S.put(V.mul(sx, 0.006), V.mul(sy, 0.05), V.mul(dir, 0.012), tipAt, [0.5, 0.52, 0.55]);
+        const paper = (p: V3, sw: number, sent: boolean, clip: boolean) => {
           S.put(
             [sw * 0.13, 0.13, 0],
             [0.004, 0, 0],
             [0, 0, 0.27],
-            [p[0] + sw * 0.1, p[1], p[2] - 0.15 + y],
+            [p[0] + sw * 0.1, p[1], p[2] - 0.15],
             PAPER,
             sent ? 0.02 : 0.1,
           );
           for (let q = 0; q < 4; q++)
             S.box(
-              [p[0] + sw * 0.1 + 0.006, p[1] - (q === 3 ? 0.02 : 0), p[2] - 0.08 - q * 0.045 + y],
+              [p[0] + sw * 0.1 + 0.006, p[1] - (q === 3 ? 0.02 : 0), p[2] - 0.08 - q * 0.045],
               [0.004, q === 3 ? 0.05 : 0.09, 0.012],
               q === 3 ? [0.45, 0.05, 0.03] : [0.12, 0.13, 0.15],
             );
-          S.box([p[0] + 0.004, p[1], p[2] - 0.005 + y], [0.014, 0.02, 0.04], [0.55, 0.1, 0.05]);
-        });
+          if (clip) S.box([p[0] + 0.004, p[1], p[2] - 0.005], [0.014, 0.02, 0.04], [0.55, 0.1, 0.05]);
+        };
+        let pile = 0;
+        for (const id of s.waiting) {
+          const h = hung.get(id)!,
+            home = peg(pegOf.get(id)!);
+          if (h > 0) {
+            // on the string: it slides the last bit to its own peg and swings out
+            const k = Math.min(1, h + dt * 1.6);
+            hung.set(id, k);
+            const from = born.get(id) ?? home,
+              p = V.mix(from, home, ease(k)),
+              sw = c.reduced ? 0 : Math.sin(t * 1.7 + id) * 0.05 + Math.sin(k * 14) * (1 - k) * 0.6;
+            paper([p[0], p[1], home[2] + (p[2] - home[2]) * (1 - k)], sw, !!trip?.ids.includes(id), true);
+          } else if (id === slip) {
+            const at = stickUp > 0.5 ? tipAt : R;
+            paper(V.add(at, [0.02, 0, stickUp > 0.5 ? 0.02 : 0.06]), Math.sin(t * 9) * 0.12, false, false);
+            if (lift && stickUp > 0.97 && sri.there("R")) {
+              born.set(id, tipAt);
+              hung.set(id, 0.001);
+              slip = null;
+              queue.shift();
+            }
+          } else if (!c.reduced) {
+            // still in the till's slot: they pile up if you are quicker than she is
+            const p = A.slot,
+              u = ease(grown.get(id) ?? 0);
+            grown.set(id, Math.min(1, (grown.get(id) ?? 0) + dt * 3.4));
+            S.box([p[0] + 0.02, p[1] + 0.012 * pile, p[2] - 0.07 + u * 0.13 + pile * 0.014], [0.05, 0.13, 0.004], PAPER, 0.12);
+            S.box(
+              [p[0] + 0.05, p[1] + 0.012 * pile, p[2] - 0.1 + u * 0.1 + pile * 0.014],
+              [0.004, 0.13, 0.2 * u + 0.01],
+              PAPER,
+              0.12,
+            );
+            pile++;
+          }
+        }
+        // his glass goes where his hand goes
+        sip = Math.max(0, sip - dt);
+        tip += ((sip > 0.15 ? 0.85 : 0) - tip) * Math.min(1, dt * 5);
+        if (drinks) glass.put(V.add(pak.hand("R"), [0, 0, -0.055]), 0, tip);
+        else glass.put(saucer);
         // a batch on the wire: one bright bead per sale, out to the books, then the answer back
         if (trip) {
           const out = trip.phase === "out",
@@ -298,9 +446,10 @@ export const view: ViewModule = {
               i * 0.37,
             );
             if (i < 4) {
-              const z = (t * 0.22 + i / 4) % 1;
+              const z = (t * 0.22 + i / 4) % 1,
+                g = glass.bones;
               c.sprites.put(
-                [a.cup[0], a.cup[1] + z * 0.05, a.cup[2] + z * 0.3],
+                [g[12], g[13] + z * 0.05, g[14] + 0.11 + z * 0.3],
                 0.03 + z * 0.07,
                 [0.8, 0.85, 0.8],
                 0.2 * (1 - z) * Math.min(1, z * 6),
@@ -317,16 +466,29 @@ export const view: ViewModule = {
             S.box([-4.7 + 1.98, y, z], [0.0035, 0.0035, 0.03 + d.t * 0.05], [0.55, 0.62, 0.66], 0.03);
           }
         }
-        const p = c.power();
-        B += ((p.on || p.since < 1.7 ? 0 : 1) - B) * Math.min(1, dt * 1.4);
+        // the street's power runs the till and the counter on the pole, so both go out with it. What they knew is still there after.
+        const p = c.power(),
+          live = c.light();
+        till.self = 2.0 * live;
+        led.self = 1.7 * live;
+        if (dark !== !p.on) {
+          dark = !p.on;
+          // she looks up at the tubes, feels for the lamp and lights it
+          if (dark && !c.reduced && !queue.length)
+            sri.do([
+              { to: null, side: "R", hold: 0.35, look: [-4.5, 7.2, 2.9] },
+              { go: floor.lamp, to: A.lamp, side: "L", look: A.lamp, hold: 0.7, pace: 1.7 },
+              { go: null, to: null, side: "L" },
+            ]);
+        }
+        B += ((p.on || p.since < 2.2 ? 0 : 1) - B) * Math.min(1, dt * 1.4);
       },
       light(ch) {
         if (ch === "B")
           return B < 0.01
             ? 0
             : B * (c.reduced ? 1 : 0.94 + 0.06 * Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0047));
-        const p = c.power();
-        return p.on ? 1 : 0;
+        return c.light();
       },
       lamps: () => [
         [

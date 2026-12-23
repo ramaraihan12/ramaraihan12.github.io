@@ -7,15 +7,58 @@
   overflow: hidden;
   background: linear-gradient(#27324a 0%, #4a4f68 34%, #8a6f70 52%, #3a3a44 53%, #22262d 100%);
 }
-.scene-still,
 .scene-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
+/*
+  The gate, before the canvas. --u is how many pixels a length of 1 gets, one away from the eye, and (--x, --y) is
+  where the picture is measured from: the camera's own rule, so the two lie on each other at every size.
+  gate-still.tsx sets the numbers.
+*/
+.gate-still {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+.gate-still * {
+  --u: min(var(--a) * 1cqh, var(--b) * 1cqw);
+}
 .scene-still {
-  object-fit: cover;
+  position: absolute;
+  left: calc(var(--ax) * 1cqw + var(--l) * var(--u));
+  top: calc(var(--ay) * 1cqh + var(--t) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  max-width: none;
+}
+/* The words of the gate stand here. The scene darkens the same corner by as much: words() in src/world/index.ts. */
+.gate-still picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.46) 340px, transparent calc(340px + 25cqw));
+  mask-image: linear-gradient(0deg, #000 400px, transparent calc(400px + 17cqh));
+}
+.gate-lines {
+  position: absolute;
+  left: calc(var(--ax) * 1cqw);
+  top: calc(var(--ay) * 1cqh);
+  width: var(--u);
+  height: var(--u);
+  overflow: visible;
+  fill: none;
+  stroke: #fff3dc;
+  stroke-linecap: round;
+}
+.gate-lines-tall {
+  display: none;
+}
+html:not(.js) .gate-lines,
+[data-world="lost"] .gate-lines {
+  filter: drop-shadow(0 0 0.35rem #ffb45e);
 }
 .scene-canvas {
   opacity: 0;
@@ -35,8 +78,25 @@ html:not(.js) .scene {
   .scene {
     height: var(--band);
   }
+  .gate-lines-wide,
+  .gate-still picture::after {
+    display: none;
+  }
+  .gate-lines-tall {
+    display: block;
+  }
   /* Reading: the wall is over the picture. The scene can stop drawing (see data-covered). */
   [data-covered] .scene-canvas {
     visibility: hidden;
+  }
+}
+
+/* A phone on its side: the words get their own shade (gate.css), and the picture runs out under it. */
+@media (min-aspect-ratio: 1001/1000) and (max-height: 32rem) {
+  .gate-still picture::after {
+    display: none;
+  }
+  .scene-still {
+    mask-image: linear-gradient(90deg, transparent, #000 25%);
   }
 }

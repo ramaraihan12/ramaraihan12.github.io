@@ -7,8 +7,10 @@ export type Frame = {
   at: V3;
   fov: number;
   shift: [number, number];
+  /** the horizon's tilt, in radians */
+  roll?: number;
   t: number;
-  grid: [number, number];
+  grid: [number, number, number];
   amber: number;
   flash: number;
   bike: [number, number, number, number];
@@ -123,7 +125,8 @@ export class Gfx {
     const list: Record<string, [string, string]> = {
       atlas: [H + src.atlasV, H + src.atlasF],
       vert: [H + src.vertV, H + src.vertF],
-      part: [H + src.partV, H + src.vertF],
+      man: [H + src.manV, H + src.vertF],
+      part: [H + src.partV, H + src.partF],
       far: [H + src.farV, H + src.farF],
       ter: [H + src.terV, H + src.farF],
       sky: [H + src.skyV, H + src.skyF],
@@ -197,12 +200,23 @@ export class Gfx {
     if (an && this.an) gl.texParameterf(gl.TEXTURE_2D, this.an.TEXTURE_MAX_ANISOTROPY_EXT, an);
     return t;
   }
-  async image(url: string) {
+  /** half: at half the size, for what's too far away to tell */
+  async image(url: string, half = false) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(url);
     const b = await r.blob();
+    const o: ImageBitmapOptions = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
     try {
-      return await createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+      const im = await createImageBitmap(b, o);
+      if (!half) return im;
+      const s = await createImageBitmap(im, {
+        ...o,
+        resizeWidth: im.width >> 1,
+        resizeHeight: im.height >> 1,
+        resizeQuality: "medium",
+      });
+      im.close();
+      return s;
     } catch {
       return createImageBitmap(b);
     }
@@ -271,15 +285,13 @@ export class Gfx {
   }
   /** attributes: how many components each location has, and whether it is 16 bit */
   /** `skip` is a box, in metres, whose triangles stay out: things that only suit a wide picture */
-  mesh(r: Reader, m: any, n: number, idx: number, at: [number, boolean][], skip?: number[]): Mesh {
-    let pos: any;
+  mesh(r: Reader, m: any, n: number, idx: number, at: [number, boolean][]): Mesh {
     const gl = this.gl,
       buf: WebGLBuffer[] = [];
     let type = 0;
     const vao = this.vao(() => {
       at.forEach(([k, w], i) => {
         const a = r.get(n, k, w);
-        if (!i) pos = a;
         let d = a,
           kk = k;
         if (!w && k === 3) {
@@ -297,17 +309,6 @@ export class Gfx {
         gl.vertexAttribPointer(i, k, w ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE, true, kk * (w ? 2 : 1), 0);
       });
       const ix = r.index(idx);
-      if (skip) {
-        const S = m.hi.map((h: number, j: number) => (h - m.lo[j]) / 65535);
-        for (let q = 0; q < ix.length; q += 3)
-          if (
-            [0, 1, 2].every((j) => {
-              const v = pos[ix[q] * 3 + j] * S[j] + m.lo[j];
-              return v > skip[j] && v < skip[j + 3];
-            })
-          )
-            ix[q + 1] = ix[q + 2] = ix[q];
-      }
       type = ix instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
       buf.push(this.vbo(ix, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER));
     });
@@ -377,7 +378,7 @@ export class Gfx {
   }
   camera(f: Frame) {
     const as = this.W / this.H,
-      L = look(f.cam, f.at),
+      L = look(f.cam, f.at, f.roll),
       ty = Math.tan(f.fov / 2);
     f.vp = mul4(persp(f.fov, as, 0.12, 520, f.shift[0], f.shift[1]), L.m);
     f.sky = { ...L, p: [ty * as, ty, -f.shift[0], -f.shift[1]] };
@@ -392,7 +393,7 @@ export class Gfx {
     p.stamp = stamp;
     gl.uniformMatrix4fv(p.u("uVP"), false, f.vp!);
     gl.uniform3fv(p.u("uCam"), f.cam);
-    gl.uniform4f(p.u("uGrid"), f.grid[0], f.grid[1], f.amber, 0);
+    gl.uniform4f(p.u("uGrid"), f.grid[0], f.grid[1], f.amber, f.grid[2]);
     gl.uniform4fv(p.u("uBike"), f.bike);
     gl.uniform3f(p.u("uFlash"), f.flash * 0.62, f.flash * 0.74, f.flash);
     gl.uniform1f(p.u("uT"), f.t);
@@ -473,14 +474,22 @@ export class Gfx {
   }
 }
 /** many small boxes or tubes in one call */
+/** twice the room, for a row of places busier than expected */
+const grown = (d: Float32Array) => {
+  const n = new Float32Array(d.length * 2);
+  n.set(d);
+  return n;
+};
 export class Batch {
   d: Float32Array;
   n = 0;
   vao: WebGLVertexArrayObject;
   private b!: WebGLBuffer;
+  private shape: WebGLBuffer[] = [];
   nv: number;
   sent = -1;
   on = true;
+  private size: number;
   constructor(
     public g: Gfx,
     [p, n]: [number[], number[]],
@@ -489,10 +498,10 @@ export class Batch {
   ) {
     this.nv = p.length / 3;
     this.d = new Float32Array(max * 20);
+    this.size = this.d.length;
     const gl = g.gl;
     this.vao = g.vao(() => {
-      g.at(0, 3, new Float32Array(p), false);
-      g.at(1, 3, new Float32Array(n), false);
+      this.shape = [p, n].map((q, i) => g.at(i, 3, new Float32Array(q), false)!);
       this.b = g.vbo(this.d.byteLength, gl.DYNAMIC_DRAW);
       for (let i = 0; i < 5; i++) {
         gl.enableVertexAttribArray(2 + i);
@@ -505,7 +514,7 @@ export class Batch {
     this.n = 0;
   }
   put(x: V3, y: V3, z: V3, o: V3, c: V3, e = 0) {
-    if (this.n * 20 >= this.d.length) return;
+    if (this.n * 20 >= this.d.length) this.d = grown(this.d);
     this.d.set([...x, 0, ...y, 0, ...z, 0, ...o, 1, ...c, e], this.n++ * 20);
   }
   box(o: V3, s: V3, c: V3, e = 0, yaw = 0) {
@@ -520,11 +529,17 @@ export class Batch {
     if (this.sent !== g.frameNo) {
       this.sent = g.frameNo;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b);
+      if (this.size !== this.d.length) gl.bufferData(gl.ARRAY_BUFFER, (this.size = this.d.length) * 4, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.d, 0, this.n * 20);
     }
     gl.uniform1i(g.P.dyn.u("uKind"), this.kind);
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, this.nv, this.n);
+  }
+  free() {
+    const gl = this.g.gl;
+    [...this.shape, this.b].forEach((b) => gl.deleteBuffer(b));
+    gl.deleteVertexArray(this.vao);
   }
 }
 export const boxGeo = (): [number[], number[]] => {
@@ -582,12 +597,14 @@ export class Ropes {
   vao: WebGLVertexArrayObject;
   private b!: WebGLBuffer;
   dirty = true;
+  private size: number;
   constructor(
     public g: Gfx,
     max: number,
     public col: [number, number, number, number] = [0.012, 0.013, 0.015, 1],
   ) {
     this.d = new Float32Array(max * 54);
+    this.size = this.d.length;
     this.vao = g.vao(() => {
       this.b = g.vbo(this.d.byteLength, g.gl.DYNAMIC_DRAW);
       for (let i = 0; i < 3; i++) g.at(i, 3, null, false, 0, 36, i * 12);
@@ -603,7 +620,7 @@ export class Ropes {
       D = (i: number) => V.norm(V.sub(pts[Math.min(N - 1, i + 1)], pts[Math.max(0, i - 1)])),
       sw = (i: number) => sway * Math.sin((Math.PI * i) / (N - 1));
     for (let i = 0; i < N - 1; i++) {
-      if (this.n * 9 + 54 > this.d.length) return;
+      if (this.n * 9 + 54 > this.d.length) this.d = grown(this.d);
       const a = pts[i],
         b = pts[i + 1],
         da = D(i),
@@ -638,6 +655,7 @@ export class Ropes {
     if (this.dirty) {
       this.dirty = false;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b);
+      if (this.size !== this.d.length) gl.bufferData(gl.ARRAY_BUFFER, (this.size = this.d.length) * 4, gl.DYNAMIC_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.d, 0, this.n * 9);
     }
     gl.uniform4fv(g.P.rope.u("uCol"), this.col);
@@ -695,6 +713,7 @@ export class Board {
   t: Tex | null = null;
   vao: WebGLVertexArrayObject;
   private b: WebGLBuffer;
+  private uv: number[][];
   self = 0;
   constructor(
     public g: Gfx,
@@ -706,21 +725,35 @@ export class Board {
       [0, 0],
     ],
   ) {
-    const T = [
-        [0, 1],
-        [1, 1],
-        [1, 0],
-        [0, 0],
-      ],
-      d: number[] = [];
-    for (const i of [0, 1, 2, 0, 2, 3]) d.push(...p[i], ...T[i], ...uv[i]);
+    this.uv = uv;
     this.b = 0 as any;
     this.vao = g.vao(() => {
-      this.b = g.vbo(new Float32Array(d));
+      this.b = g.vbo(this.corners(p), g.gl.DYNAMIC_DRAW);
       g.at(0, 3, null, false, 0, 28, 0);
       g.at(1, 2, null, false, 0, 28, 12);
       g.at(2, 2, null, false, 0, 28, 20);
     });
+  }
+  private corners(p: V3[]) {
+    return new Float32Array(
+      [0, 1, 2, 0, 2, 3].flatMap((i) => [
+        ...p[i],
+        ...[
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [0, 0],
+        ][i],
+        ...this.uv[i],
+      ]),
+    );
+  }
+  /** hang it somewhere else: four corners, from the lower left round to the upper left. Cheap enough for every frame. */
+  move(p: V3[]) {
+    const gl = this.g.gl;
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.b);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.corners(p));
   }
   paint(c: HTMLCanvasElement | OffscreenCanvas) {
     if (this.t) this.g.gl.deleteTexture(this.t);
@@ -729,6 +762,7 @@ export class Board {
   free() {
     const gl = this.g.gl;
     this.t && gl.deleteTexture(this.t);
+    this.t = null;
     gl.deleteBuffer(this.b);
     gl.deleteVertexArray(this.vao);
   }

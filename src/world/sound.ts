@@ -7,6 +7,7 @@ export class Sound {
   private eng!: GainNode;
   private eo!: OscillatorNode;
   private noise!: AudioBuffer;
+  private off?: ReturnType<typeof setTimeout>;
   set(on: boolean) {
     if (on === this.on) return;
     if (on && !this.c) this.make();
@@ -14,6 +15,15 @@ export class Sound {
     if (!this.c) return;
     if (on) this.c.resume();
     this.out.gain.setTargetAtTime(on ? 1 : 0, this.c.currentTime, 0.15);
+    // off is off: nothing keeps running once it has faded
+    clearTimeout(this.off);
+    if (!on) this.off = setTimeout(() => this.on || this.c?.suspend(), 900);
+  }
+  /** nobody is looking at the tab: no rain from nowhere */
+  hush(away: boolean) {
+    if (!this.c || !this.on) return;
+    if (away) this.c.suspend();
+    else this.c.resume();
   }
   private make() {
     const c = (this.c = new AudioContext()),
@@ -79,6 +89,34 @@ export class Sound {
     s.connect(b).connect(a).connect(this.out);
     s.start(0, Math.random() * 2, t);
   }
+  /** thunder behind the mountain: it swells, and takes its time to go */
+  private roll() {
+    if (!this.on || !this.c) return;
+    const c = this.c,
+      s = c.createBufferSource(),
+      b = c.createBiquadFilter(),
+      a = c.createGain(),
+      w = c.currentTime;
+    s.buffer = this.noise;
+    s.loop = true;
+    s.playbackRate.value = 0.5;
+    b.type = "lowpass";
+    b.frequency.setValueAtTime(150, w);
+    b.frequency.linearRampToValueAtTime(70, w + 5);
+    a.gain.setValueAtTime(0.0001, w);
+    for (const [at, g] of [
+      [0.5, 0.5],
+      [1.1, 0.24],
+      [1.7, 0.42],
+      [2.9, 0.16],
+      [3.4, 0.2],
+      [6, 0.0001],
+    ])
+      a.gain.linearRampToValueAtTime(g, w + at);
+    s.connect(b).connect(a).connect(this.out);
+    s.start();
+    s.stop(w + 6.1);
+  }
   private tone(f: number, t: number, g: number, wait = 0) {
     if (!this.on || !this.c) return;
     const c = this.c,
@@ -93,7 +131,7 @@ export class Sound {
     o.start(w);
     o.stop(w + t * 2);
   }
-  play(what: "breaker" | "cut" | "plug" | "till" | "arrive" | "known" | "tube") {
+  play(what: "breaker" | "cut" | "plug" | "till" | "arrive" | "known" | "tube" | "kentongan" | "relay" | "thunder", far = 0) {
     ({
       breaker: () => {
         this.hit(950, 2, 0.9, 0.07);
@@ -113,6 +151,13 @@ export class Sound {
         this.tone(587, 0.06, 0.02);
         this.tone(587, 0.06, 0.02, 0.11);
       },
+      kentongan: () => {
+        this.hit(410, 16, 3.2, 0.2);
+        this.hit(980, 8, 0.7, 0.06);
+      },
+      // a fuse further and further away
+      relay: () => this.hit(620 - far * 32, 5, 0.55 / (1 + far * 0.55), 0.05 + far * 0.012),
+      thunder: () => this.roll(),
       tube: () => this.hit(4200, 9, 0.05, 0.025),
     })[what]();
   }
@@ -124,6 +169,7 @@ export class Sound {
     this.eo.frequency.setTargetAtTime(78 + speed * 9, t, 0.1);
   }
   dispose() {
+    clearTimeout(this.off);
     this.c?.close();
     this.c = undefined;
     this.on = false;

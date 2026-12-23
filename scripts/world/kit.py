@@ -362,19 +362,56 @@ class Kit:
         s.SIGNS.append(dict(name=name, **spec))
         s.quad(a, b, c, d, "signlit", sign=len(s.SIGNS) - 1, dens=dens)
 
-    def mesh(s, m, at, yaw=0.0, scale=1.0, sway=0.0, gloss=1.0):
-        """an organic mesh (V,F,C) from sdf.py"""
+    def mesh(s, m, at, yaw=0.0, scale=1.0, sway=0.0, gloss=1.0, name=None):
+        """an organic mesh (V,F,C) from sdf.py. Somebody with a rig becomes a person who moves by themselves; the view finds
+        them with c.person(name). Unnamed people are called p0, p1, ... in the order you place them."""
         V, F, C = m
         c, sn = math.cos(yaw), math.sin(yaw)
-        V = V * scale
-        W = np.c_[V[:, 0] * c - V[:, 1] * sn + at[0], V[:, 0] * sn + V[:, 1] * c + at[1], V[:, 2] + at[2]]
-        if s.tf:
-            W = np.array([s.tf(*p) for p in W])
-        o = np.array(s.tf(0, 0, 0) if s.tf else (0, 0, 0), float)
-        mir = (
-            s.tf is not None and np.linalg.det([np.array(s.tf(*e)) - o for e in np.eye(3)]) < 0
-        )  # a side can mirror the body: turn its triangles back out
-        s.VC.append(dict(tri=(W, F, C), sway=sway, gloss=gloss, em=0, es=0, flipT=mir))
+        A = np.array([[c * scale, -sn * scale, 0, at[0]], [sn * scale, c * scale, 0, at[1]], [0, 0, scale, at[2]], [0, 0, 0, 1.0]])
+        A = s.frame() @ A
+        W = V @ A[:3, :3].T + A[:3, 3]
+        # a side can mirror the body: turn its triangles back out
+        r = dict(tri=(W, F, C), sway=sway, gloss=gloss, em=0, es=0, flipT=np.linalg.det(A[:3, :3]) < 0)
+        if getattr(m, "rig", None):
+            n = sum(1 for q in s.VC if q.get("part") and q["part"].get("rig"))
+            r["sway"] = 0.0
+            r["part"] = dict(name=name or f"p{n}", M=A, V=V, F=F, J=m.J, rig=m.rig)
+        s.VC.append(r)
+
+    def part(s, name, build, at=(0, 0, 0), yaw=0.0):
+        """something that can be picked up: build(K) draws it around its own origin, at says where it lies.
+        It is lit where it lies, and the view moves it with c.part(name).put(point)."""
+        from lib import organic
+
+        o, f, v, w = s.tf, s.flip, s.VC, s.vc
+        A = s.frame()
+        s.tf, s.flip, s.VC, s.vc = None, False, [], True  # its paint is in its corners: the atlas can't move
+        build(s)
+        V, F, C, E = organic(s)
+        s.tf, s.flip, s.VC, s.vc = o, f, v, w
+        c, sn = math.cos(yaw), math.sin(yaw)
+        A = A @ np.array([[c, -sn, 0, at[0]], [sn, c, 0, at[1]], [0, 0, 1, at[2]], [0, 0, 0, 1.0]])
+        s.VC.append(
+            dict(
+                tri=(V @ A[:3, :3].T + A[:3, 3], F, C),
+                E=E,
+                sway=0,
+                gloss=0,
+                em=0,
+                es=0,
+                flipT=np.linalg.det(A[:3, :3]) < 0,
+                part=dict(name=name, M=A, V=V, F=F, J=np.tile([0, 0, 255], (len(V), 1)), rig=None),
+            )
+        )
+
+    def frame(s):
+        """the current local frame as a 4x4 matrix"""
+        t = s.tf or (lambda x, y, z: (x, y, z))
+        o = np.array(t(0, 0, 0), float)
+        A = np.eye(4)
+        A[:3, 3] = o
+        A[:3, :3] = np.array([np.array(t(*e), float) - o for e in np.eye(3)]).T
+        return A
 
     def pt(s, *p):
         return [round(float(x), 3) for x in (s.tf(*p) if s.tf else p)]

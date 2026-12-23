@@ -5,7 +5,7 @@ import houses as H, sdf, layout
 from kit import R
 
 GL = {
-    "R": [(0, 0, 0, 1), (0, 1, 1, 1), (1, 1, 1, 0.5), (1, 0.5, 0, 0.5), (0.35, 0.5, 1, 0)],
+    "R": [(0, 0, 0, 1), (0, 0.905, 1, 0.905), (1, 1, 1, 0.5), (1, 0.5, 0, 0.5), (0.35, 0.5, 1, 0)],
     "A": [(0, 0, 0.5, 1), (0.5, 1, 1, 0), (0.2, 0.36, 0.8, 0.36)],
     "M": [(0, 0, 0, 1), (0, 1, 0.5, 0.36), (0.5, 0.36, 1, 1), (1, 1, 1, 0)],
     "I": [(0, 0, 0, 1)],
@@ -128,14 +128,13 @@ def build(K):
     for i in range(9):  # the board's own row of bulbs, on the street's power
         K.lathe((-1.8 + i * 0.45, -0.16, 2.93), [(0, -0.05), (0.03, -0.035), (0.032, 0), (0.014, 0.04)], "bulb", 7, em=1, es=5)
     K.light("grid", (0, -0.35, 2.8), 24, 0.5)
-    # left, before the gate: a tall old wall in the shade and a food cart under its tarp. The page puts plain text over this corner.
+    # left, before the gate: a tall old wall in the shade and the wet road. The page puts plain text over this corner,
+    # and nothing here may stand taller than the eye: the camera walks past it with the lit name in view.
     K.side(-1, -17, 4.9)
     K.lbox(0, 15.6, -0.18, 0, 0, 2.35, "wallDark", "bu")
     K.lbox(0, 15.6, -0.24, 0.06, 2.35, 2.45, "conc", "b")
     for u in (4.2, 8.4, 12.6):
         K.lbox(u - 0.18, u + 0.18, 0, 0.05, 0, 2.35, "wallDark", "b")
-    cart(K, 13.25, 1.45)
-    K.META["wide"] = [-4.3, -5.6, -0.2, -2.5, -1.9, 2.4]
     K.pot(14.8, 0.45, 0.19, 0.32, 1)
     K.pot(13.2, 0.35, 0.15, 0.26, 0)
     K.world()
@@ -148,36 +147,9 @@ def build(K):
     K.side(1, -1.9, 4.75)
     K.pot(1.0, 0.45, 0.2, 0.34, 1)
     K.side(1, -3.9, 4.6)
-    K.mesh(sdf.cat("#8d857a", "#e6dfd0", True), (8.1, 0.55, 0.1), -2.2, 1.2)
+    K.mesh(sdf.cat("#8d857a", "#e6dfd0", True), (8.1, 0.55, 0.1), -2.2, 1.2, name="cat")
     K.quad((0.1, 0.03, 1.25), (2.0, 0.03, 1.25), (2.0, 0.03, 1.78), (0.1, 0.03, 1.78), "img:pelan", dens=1.6)
     K.world()
-
-
-def cart(K, u, d):
-    """a gerobak, closed for the rain: box, two wheels, roof, a blue-black tarp tied down with rope"""
-    import numpy as np
-
-    K.lbox(u - 1.0, u + 1.0, d - 0.42, d + 0.42, 0.55, 1.15, "woodD")
-    K.lbox(u - 1.1, u + 1.1, d - 0.5, d + 0.5, 1.15, 1.2, "woodD")
-    [K.tube((u + a, d + b, 1.2), (u + a, d + b, 2.1), 0.025, "woodD", 4) for a in (-0.95, 0.95) for b in (-0.42, 0.42)]
-    f, o = K.flip, K.tf
-    for a in (-0.62, 0.62):
-        K.tf = lambda x, y, z, a=a: o(u + a + x, d + 0.50 + y, z)
-        H.K_wheel(K, 0, 0)
-    K.tf = o
-    K.flip = f
-    K.tube((u + 1.0, d - 0.3, 0.8), (u + 1.75, d - 0.3, 0.92), 0.022, "woodD", 5)
-    K.tube((u + 1.0, d + 0.3, 0.8), (u + 1.75, d + 0.3, 0.92), 0.022, "woodD", 5)
-
-    def drape(a, b):
-        x = u + a * 1.28
-        y = d + b * 0.66
-        e = max(abs(a), abs(b))
-        z = 2.28 - 0.12 * a * a - 0.10 * b * b if e < 0.86 else 2.28 - 0.2 - (e - 0.86) / 0.14 * (1.05 + 0.10 * math.sin(a * 9 + b * 7))
-        return (x + 0.02 * math.sin(b * 21), y + 0.03 * math.sin(a * 17 + z * 3), z)
-
-    t = [-1, -0.95, -0.9, -0.86, -0.5, 0, 0.5, 0.86, 0.9, 0.95, 1]
-    K.patch([[drape(a, b) for b in t] for a in t][::-1], "tarp", vc=True, smooth=True, sway=0.25)
 
 
 def poles(K):
@@ -187,19 +159,7 @@ def poles(K):
 
 def edges(K):
     """kerbs, painted red and white, the pavement and the open gutter"""
-    y1 = layout.END + 8
-    # where the street stops: a low wall, trees and one lamp, so the far end is a place and not a gap
-    K.world()
-    e = layout.END + 13.2
-    K.box(-9, 9, e, e + 0.2, -0.1, 1.15, "wallWhite", "bk")
-    K.box(-9, 9, e - 0.05, e + 0.25, 1.15, 1.24, "conc", "bk")
-    for i in range(9):
-        K.box(-8.4 + i * 2.1, -8.2 + i * 2.1, e - 0.07, e, 0, 1.3, "conc", "bk")
-    for x, q, h in ((-6.6, 1.6, 5.4), (-2.6, 2.4, 6.2), (1.9, 1.5, 4.9), (5.6, 2.2, 6.0)):
-        K.tree((x, e + q, 0), h, 2.1, 110)
-    for x, h in ((-4.6, 3.0), (-0.4, 2.6), (3.9, 3.1)):
-        K.banana((x, e + 0.9, 0), h, 10)
-    K.light("grid", (-1.2, e - 2.2, 4.4), 190, 0.12)
+    y1 = layout.END + 8  # what comes after that belongs to the ronda post
     for sd in (-1, 1):
         K.side(sd, -17, 4.7)
         y = 0
@@ -218,7 +178,7 @@ def edges(K):
             )
             y += 1.0
         for i in range(int(L / 2)):
-            K.quad((i * 2, -0.3, 0.1), (i * 2 + 2, -0.3, 0.1), (i * 2 + 2, 1.10, 0.1), (i * 2, 1.10, 0.1), "pave", dens=0.8)
+            K.quad((i * 2, 1.10, 0.1), (i * 2 + 2, 1.10, 0.1), (i * 2 + 2, -0.3, 0.1), (i * 2, -0.3, 0.1), "pave", dens=0.8)
         for i in range(int(L / 6)):  # weeds in the joints
             u = R.uniform(0, L)
             [K.leaf((u, 1.08, 0.1), R.uniform(0, 6.28), R.uniform(0.08, 0.2), 1.0, 0.012, "leaf", 2) for _ in range(5)]

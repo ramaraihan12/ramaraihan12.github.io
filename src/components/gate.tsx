@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment } from "react";
+import type { CSSProperties } from "react";
 import { barCopy, gateCopy, stopCopy, upstreamCopy, workCopy } from "@/content/copy";
 import { site } from "@/content/site";
 import { groups } from "@/content/street";
@@ -8,21 +8,12 @@ import { SalatigaClock } from "./clock";
 import { EmailLink } from "./email-link";
 import { Wall } from "./wall";
 
-/**
- * The first screen. In the scene the gate spells the name in tubes across the sky. Until there's a
- * picture, the h1 stands there itself, that big, and when the lit one arrives it comes down to its
- * place above the role (gate.css). It only ever moves by transform, so nothing on the page shifts.
- */
+/** The first screen. The gate spells the name in tubes across the sky, and the h1 says it again above the role. */
 export function Gate() {
   return (
     <Wall id="top" place="gate" label="gate-name" className="gate">
       <h1 id="gate-name" className="gate-name">
-        {site.name.split(" ").map((word, i) => (
-          <Fragment key={word}>
-            {i ? " " : null}
-            <span>{word}</span>
-          </Fragment>
-        ))}
+        {site.name}
       </h1>
       <p className="gate-role" style={{ "--one": ems(gateCopy.role) } as CSSProperties}>
         {gateCopy.role}

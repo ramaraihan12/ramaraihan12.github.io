@@ -8,21 +8,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE)
 sys.path.insert(0, HERE)
 import lib
+from layout import ground
 from lib import *
 
 rnd = random.Random(5)
-
-
-def ground(x, y):
-    """valley to the left, a hill beyond it, a lower shoulder ahead so Merbabu stays in sight"""
-    l = max(0, -x - 6)
-    az = math.degrees(math.atan2(x, y + 10))
-    left = -min(6.5, l * 0.26) + max(0, l - 34) * (0.105 + 0.13 * min(1, max(0, (-az - 40) / 22)))
-    r = max(0, x - 6)
-    right = max(0, r - 12) * 0.20
-    a = max(0, y - 100)
-    ahead = a * 0.055 + max(0, a - 90) * 0.05
-    return left + right + ahead + math.sin(x * 0.05 + 1) * math.cos(y * 0.043) * 1.6 * min(1, (l + r + a) / 30) if l + r + a > 0 else -0.03
 
 
 def unit(kind):
@@ -162,8 +151,101 @@ def put(u, x, y, z, yaw, sx, sz, c1, c2, seed, id=0):
     inst[u].append((x, y, z, yaw, sx, sz, c1, c2, seed, id))
 
 
+# The hill first. 51 of its houses answer for the 51 notes, so the watch post has to see every one of them. A picture of the hill
+# as seen from there, a tenth of a degree to the pixel, says who is in front of whom.
+EYE = (1.7, 77.4, 1.5)
+A0, A1, E1 = -9.0, 20.5, 19.0
+view = np.full((int(E1 * 10), int((A1 - A0) * 10)), 1e9)
+owner = np.full(view.shape, -1)
+notes = []
+seen = []  # how many pixels of each note's front are in sight
+AZ, EL = np.meshgrid(A0 + 0.05 + np.arange(view.shape[1]) / 10, 0.05 + np.arange(view.shape[0]) / 10)
+view[(np.abs(AZ - 9.0) < 6.5) & (EL < 4.6)] = 9  # the satay seller's roof
+
+
+def front(x, y, z, w, h):
+    """the pixels something w wide and h high takes up, and how far it is"""
+    dx, dy = x - EYE[0], y - EYE[1]
+    d = math.hypot(dx, dy)
+    a, e = math.degrees(math.atan2(dx, dy)), math.degrees(math.atan2(z - EYE[2], d))
+    return (np.abs(AZ - a) < math.degrees(w * 0.5 / d)) & (EL > e) & (EL < e + math.degrees(h / d)), d
+
+
+def hides(x, y, z, w, h):
+    """would something here take more than a little of a note's front out of sight?"""
+    m, d = front(x, y, z, w, h)
+    hit = owner[m & (view > d)]
+    return any((hit == k).sum() > 0.06 * seen[k] for k in set(hit[hit >= 0]))
+
+
+def home(x, y, w, h, u, spread=0.2):
+    face = math.atan2(y - EYE[1], x - EYE[0]) - math.pi / 2 + rnd.gauss(0, spread)
+    pts.append((x, y))
+    put(u, x, y, ground(x, y), face, w, h, rnd.randrange(8), rnd.randrange(5), rnd.randrange(1, 255))
+    return u, len(inst[u]) - 1
+
+
+WALL = (0.42, 0.80, 0.40)  # how high the walls of the three houses are, before h
+best = None
+for turn in range(200):
+    keep = rnd.getstate(), view.copy()
+    got = []
+    r = 47.0
+    while r < 176:
+        a = A0 + rnd.uniform(1.2, 4)
+        while a < A1 - 1.2:
+            w, h = rnd.uniform(4.2, 5.0), rnd.uniform(4.8, 5.6)
+            u = rnd.choice([0, 0, 2, 2, 1]) if r > 74 else rnd.choice([0, 2])
+            d = r + rnd.uniform(-1.5, 1.5)
+            x, y = EYE[0] + d * math.sin(math.radians(a)), EYE[1] + d * math.cos(math.radians(a))
+            m, d = front(x, y, ground(x, y), w, WALL[u] * h)
+            free = m & (view > d)
+            if m.sum() and free.sum() > 0.5 * m.sum() and all((x - p[0]) ** 2 + (y - p[1]) ** 2 > 25 for p in got + [(12.2, 124.5)]):
+                big, _ = front(x, y, ground(x, y), w * 1.1, (WALL[u] + 0.2) * h)
+                view[big] = np.minimum(view[big], d)
+                got.append((x, y, w, h, u))
+                a += math.degrees(w / d) + rnd.uniform(0.05, 0.7)
+            else:
+                a += 0.4
+        r += 3.2
+    if best is None or abs(len(got) - 51) < abs(len(best) - 51):
+        best = got
+    view[:] = keep[1]
+    if len(got) == 51:
+        break
+print("notes in sight", len(best))
+assert len(best) >= 51
+for k, (x, y, w, h, u) in enumerate(best[:51]):
+    m, d = front(x, y, ground(x, y), w, WALL[u] * h)
+    big, _ = front(x, y, ground(x, y), w * 1.1, (WALL[u] + 0.2) * h)
+    owner[big & (view > d)] = -1
+    owner[m & (view > d)] = k
+    view[big] = np.minimum(view[big], d)
+    notes.append((home(x, y, w, h, u), 0))
+seen = [int((owner == k).sum()) for k in range(51)]
+print("smallest front, pixels", min(seen))
+
+
+n = tries = 0
+while n < 130 and tries < 40000:
+    tries += 1
+    x, y = rnd.uniform(-60, 110), rnd.uniform(124, 262)
+    w, h, u = rnd.uniform(5.2, 7.0), rnd.uniform(5.6, 6.8), rnd.choice([0, 0, 2, 2, 1])
+    if ground(x, y) < 1.2 or not far_enough(x, y, 7.2) or hides(x, y, ground(x, y), w * 1.1, (WALL[u] + 0.2) * h):
+        continue
+    n += 1
+    home(x, y, w, h, u, 0.35)
+print("houses on the hill", n + 51)
+
+
+def behind_words(x, y):
+    """low on the left of the first picture the page has plain text: no lit window there"""
+    dx, dy = x + 0.7, y + 10.6
+    return -37 < math.degrees(math.atan2(dx, dy)) < -14 and ground(x, y) + 5 < 2 + 0.01 * math.hypot(dx, dy)
+
+
 tries = 0
-while len(pts) < 620 and tries < 60000:
+while len(pts) < 820 and tries < 60000:
     tries += 1
     r = rnd.random()
     if r < 0.58:
@@ -174,6 +256,8 @@ while len(pts) < 620 and tries < 60000:
         x, y = rnd.uniform(20, 170), rnd.uniform(-20, 240)
     dd = math.hypot(x - cam[0], y - cam[1])
     if (-30 < x < 26 and 90 < y < 215) or rnd.random() < max(0, (dd - 130) / 330) or not far_enough(x, y, 8.2 if x < -30 else 10):
+        continue
+    if behind_words(x, y):
         continue
     pts.append((x, y))
     face = math.atan2(y - cam[1], x - cam[0]) - math.pi / 2 + rnd.gauss(0, 0.4)
@@ -191,7 +275,7 @@ while len(pts) < 620 and tries < 60000:
     )
 for y in range(-14, 86, 8):  # the rows behind the street, so it isn't a film set
     for x in (-17.5, 17.5):
-        if x < 0 and y < 4:
+        if x < 0 and (y < 4 or behind_words(x, y)):
             continue
         put(
             rnd.choice([0, 2, 1]),
@@ -205,21 +289,17 @@ for y in range(-14, 86, 8):  # the rows behind the street, so it isn't a film se
             rnd.randrange(5),
             rnd.randrange(1, 255),
         )
-# 51 houses answer for the 51 notes: spread over what the ronda post and the gate can both see
-al = [(u, i, o) for u in range(3) for i, o in enumerate(inst[u]) if o[0] < -34 and 20 < math.hypot(o[0], o[1] - 40) < 210]
-az = lambda o: math.atan2(o[0], o[1] + 10)
-pick = [min(al, key=lambda t: az(t[2]))]
-D = lambda a, b: math.hypot((az(a[2]) - az(b[2])) * 60, (a[2][2] - b[2][2]) * 1.1)
-while len(pick) < 51:
-    pick.append(max((t for t in al if t not in pick), key=lambda t: min(D(t, p) for p in pick)))
-for k, (u, i, o) in enumerate(pick):
+for k, ((u, i), _) in enumerate(notes):
+    o = inst[u][i]
     inst[u][i] = (*o[:9], k + 1)
     spots.append([round(o[0], 1), round(o[1], 1), round(o[2] + 2, 1)])
 k = tries = 0
-while k < 640 and tries < 60000:
+while k < 700 and tries < 90000:
     tries += 1
     x, y = (rnd.uniform(-280, -12), rnd.uniform(-80, 300)) if rnd.random() < 0.62 else (rnd.uniform(-90, 170), rnd.uniform(100, 340))
     if (-16 < x < 14 and 90 < y < 150) or not far_enough(x, y, 4.6) or (x > -30 and y < 14 and rnd.random() < 0.8):
+        continue
+    if y > 90 and hides(x, y, ground(x, y), 7, 7):
         continue
     k += 1
     u = 5 if rnd.random() < 0.15 else rnd.choice([3, 3, 4])
@@ -235,6 +315,15 @@ while k < 640 and tries < 60000:
         0,
         rnd.randrange(1, 255),
     )
+k = tries = 0  # bushes on the slope between the last wall and the first row
+while k < 90 and tries < 9000:
+    tries += 1
+    x, y, s = rnd.uniform(-26, 40), rnd.uniform(101, 150), rnd.uniform(1.6, 3.4)
+    if not far_enough(x, y, 5) or hides(x, y, ground(x, y), s, s) or abs(x - 1.6 - (y - 95) * 0.24) < 3.2:
+        continue
+    k += 1
+    put(rnd.choice([3, 3, 4]), x, y, ground(x, y) - 0.4, rnd.uniform(0, 6.28), s, s * rnd.uniform(0.6, 0.95), rnd.randrange(8), 0, rnd.randrange(1, 255))
+print("bushes", k)
 meta = dict(units=info, n=[len(i) for i in inst], spots=spots)
 for I in inst:
     a = np.array(sorted(I))

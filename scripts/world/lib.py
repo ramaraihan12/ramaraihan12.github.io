@@ -417,7 +417,8 @@ def organic(K):
             V.append(v)
             F.append(f + b)
             C.append(c)
-            E.append(np.tile([p["em"], p["es"] * 16, p["gloss"] * 255, p["sway"] * 255], (len(v), 1)))
+            E.append(p["E"] if "E" in p else np.tile([p["em"], p["es"] * 16, p["gloss"] * 255, p["sway"] * 255], (len(v), 1)))
+            p["at"] = b
             b += len(v)
             continue
         g = p["g"]
@@ -431,8 +432,8 @@ def organic(K):
         if MAT.get(p["mat"], (0, 0, 0, 0, 0))[3]:
             k = np.clip(0.55 - v[:, 2] * 0.9, 0, 0.8)[:, None] * min(1, MAT[p["mat"]][3] * 1.5)
             c = c * (1 - k) + np.array((0.05, 0.052, 0.03)) * k
-        sw = np.full(len(v), p["sway"], float)
-        if p["sway"] > 0 and p["mat"].startswith("leaf"):
+        sw = np.repeat([p["sway"]], m, 0).ravel() if np.ndim(p["sway"]) else np.full(len(v), p["sway"], float)
+        if not np.ndim(p["sway"]) and p["sway"] > 0 and p["mat"].startswith("leaf"):
             sw = p["sway"] * np.tile(np.linspace(0, 1, n), m)
         V.append(v)
         C.append(c)
@@ -496,7 +497,8 @@ def write(path, meta, streams):
 
 
 def quant(V, lo, hi):
-    return np.round((V - lo) / np.maximum(hi - lo, 1e-6) * 65535).astype("u2")
+    # lo and hi are rounded, so the outermost points can land just past 0 or 65535 and would wrap round.
+    return np.clip(np.round((V - lo) / np.maximum(hi - lo, 1e-6) * 65535), 0, 65535).astype("u2")
 
 
 def geo_streams(atl, org, vl):
@@ -536,6 +538,39 @@ def geo_streams(atl, org, vl):
             encI(f),
         ]
     return meta, st
+
+
+def parts_out(K, org, vl):
+    """people and things that move leave the chunk's mesh: each gets its own, in its own frame, with the light it was baked in.
+    Returns what is left, and a function that makes the meta and the streams once the light's scale is known."""
+    P = [p for p in K.VC if p.get("part")]
+    v, f, c, e = org
+    if not P:
+        return (v, f, c, e), vl, lambda k: ([], [])
+    keep = np.ones(len(v), bool)
+    for p in P:
+        keep[p["at"] : p["at"] + len(p["tri"][0])] = False
+    mp = np.cumsum(keep) - 1
+    rest = (v[keep], mp[f[keep[f].all(1)]], c[keep], e[keep])
+
+    def out(vs):
+        meta = []
+        st = []
+        for p in P:
+            q = p["part"]
+            s = slice(p["at"], p["at"] + len(q["V"]))
+            g, t = geo_streams((np.zeros((0, 3)),) * 5, (q["V"], q["F"], c[s], e[s]), vl[s] / vs)
+            t.insert(5, enc(q["J"].astype("u1")))
+            g.update(name=q["name"], M=[round(float(x), 5) for x in q["M"].T.ravel()], J=1)
+            if q["rig"]:
+                r = q["rig"]
+                g["rig"] = dict(sit=bool(r["sit"]), tail=bool(r.get("tail")), **{k: [round(float(x), 4) for x in r[k]] for k in ("waist", "neck", "skull")})
+                g["rig"]["j"] = {k: [round(float(x), 4) for x in a] for k, a in r["j"].items()}
+            meta.append(g)
+            st += t
+        return meta, st
+
+    return rest, vl[keep], out
 
 
 def select(*o):
