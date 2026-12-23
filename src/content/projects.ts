@@ -276,9 +276,9 @@ export const otherProjects: OtherProject[] = [
   {
     name: "project-clipper",
     summary:
-      "Python pipeline I run for my own YouTube channel. It turns a long video into vertical 9:16 clips: faster-whisper transcribes, Gemini picks the highlights, OpenCV tracks faces for the crop and ffmpeg burns in subtitles. Then it uploads the clips to my channel through the YouTube Data API. The pipeline code isn't public.",
+      "Python pipeline I run for my own YouTube channel. It turns a long video into vertical 9:16 clips: faster-whisper transcribes, Gemini picks the highlights, OpenCV tracks faces for the crop and ffmpeg burns in subtitles. Then it uploads the clips to my channel through the YouTube Data API.",
     stack: ["Python", "faster-whisper", "Gemini", "OpenCV", "ffmpeg"],
-    href: "https://ramaraihan.is-a.dev/project-clipper/",
+    href: repo("project-clipper"),
     demo: "https://ramaraihan.is-a.dev/project-clipper/",
     demoLabel: "Project page",
   },
