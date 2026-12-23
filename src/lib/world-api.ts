@@ -28,5 +28,4 @@ export interface World {
 
 export type CreateWorld = (o: WorldOptions) => World;
 
-/** The one line to change to swap the renderer. */
-export const loadWorld = (): Promise<CreateWorld> => import("@/world/stub").then((m) => m.createWorld);
+export const loadWorld = (): Promise<CreateWorld> => import("@/world/index").then((m) => m.createWorld);

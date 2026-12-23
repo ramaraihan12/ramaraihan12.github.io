@@ -5,8 +5,7 @@ import type { PlaceId, Sim } from "./types";
   the visit, moves its clock and hands the same instance to the scene (src/lib/live.ts).
 */
 export const sims: Record<PlaceId, () => Promise<Sim>> = {
-  // Stands in until ./warung-pos/sim is here.
-  "warung-pos": () => import("./stub").then((m) => m.createStub(["ring up sale", "local outbox", "batch sync", "insert once"])),
+  "warung-pos": () => import("./warung-pos/sim").then((m) => m.create()),
   antre: () => import("./antre/sim").then((m) => m.create()),
   "shop-support-bot": () => import("./shop-support-bot/sim").then((m) => m.create()),
   "docs-rag-assistant": () => import("./docs-rag-assistant/sim").then((m) => m.create()),
