@@ -5,7 +5,7 @@ import { barCopy as C } from "@/content/copy";
 import { site } from "@/content/site";
 import { getLive, getServerLive, onLive, setLive } from "@/lib/live";
 import { onWalk } from "@/lib/street";
-import { house, paint, stops } from "@/places/paint";
+import { house, paint, startHere, stops } from "@/places/paint";
 import { EmailLink } from "./email-link";
 
 const anchor = (place: string) => (place === "gate" ? "#top" : `#${place}`);
@@ -134,7 +134,10 @@ export function Bar({ lines }: { lines: Record<string, string> }) {
                 style={{ gridRow: `${row} / span 2`, "--ground": paint[place].ground, "--ink": paint[place].ink } as CSSProperties}
               >
                 <a href={anchor(place)} aria-current={i === here ? "location" : undefined}>
-                  <strong>{breakable(nameOf(place))}</strong>
+                  <strong>
+                    {breakable(nameOf(place))}
+                    {startHere.includes(place) ? <span className="plan-first"> {C.first}</span> : null}
+                  </strong>
                   <span className="plan-line">{place === "gate" ? C.gateLine : place === "ronda" ? C.rondaLine : lines[place]}</span>
                 </a>
                 {i === here ? (

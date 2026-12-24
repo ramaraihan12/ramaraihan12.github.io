@@ -41,6 +41,7 @@ export const barCopy = {
   open: "Street directory",
   openShort: "Directory",
   title: "Street directory",
+  first: "Start here",
   lead: `All ${projects} projects, in the order you walk past them.`,
   close: "Close",
   gate: "Gate",
@@ -63,6 +64,7 @@ export const emailLinkCopy = {
 
 /** The painted list on the first wall. */
 export const workCopy = {
+  firstTitle: "Start here",
   title: `${countWord(aiProjects.length, true)} AI apps and tools I built`,
   lead: "Most are live. They run on free tiers, so the first load can take a few seconds and there are daily limits.",
   webTitle: "Web apps, and the plumbing under them",

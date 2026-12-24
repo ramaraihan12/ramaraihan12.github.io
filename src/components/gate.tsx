@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import { barCopy, gateCopy, upstreamCopy, workCopy } from "@/content/copy";
 import { site } from "@/content/site";
-import { groups } from "@/content/street";
-import { paint, stops } from "@/places/paint";
+import { groups, projectStops } from "@/content/street";
+import { paint, startHere, stops } from "@/places/paint";
 import { ems } from "@/lib/lettering";
 import { SalatigaClock } from "./clock";
 import { EmailLink } from "./email-link";
@@ -42,14 +42,15 @@ export function Gate() {
 /** As you walk past them. */
 const order = ({ name }: { name: string }) => stops.indexOf(name as (typeof stops)[number]);
 
-function Names({ list }: { list: readonly { name: string }[] }) {
+function Names({ list, className = "" }: { list: readonly { name: string; line?: string }[]; className?: string }) {
   return (
-    <ul className="names">
-      {[...list].sort((a, b) => order(a) - order(b)).map(({ name }) => (
+    <ul className={`names ${className}`}>
+      {[...list].sort((a, b) => order(a) - order(b)).map(({ name, line }) => (
         <li key={name}>
           <a href={`#${name}`} style={{ "--dot": paint[name].ground, "--dot-ink": paint[name].ink } as CSSProperties}>
             {name}
           </a>
+          {line ? <span>{line}</span> : null}
         </li>
       ))}
     </ul>
@@ -60,6 +61,8 @@ function Names({ list }: { list: readonly { name: string }[] }) {
 export function Work() {
   return (
     <Wall id="work" place="gate" at={0.4} label="work-title" className="work" short>
+      <h2 className="mid">{workCopy.firstTitle}</h2>
+      <Names className="names-first" list={projectStops.filter(({ name }) => startHere.includes(name))} />
       <h2 id="work-title" className="big">
         {workCopy.title}
       </h2>

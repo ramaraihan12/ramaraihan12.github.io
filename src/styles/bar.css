@@ -268,6 +268,15 @@
 .plan strong {
   font-size: 1.1875rem;
 }
+.plan-first {
+  margin-inline: 0.3rem;
+  padding: 0.15em 0.4em 0;
+  border-radius: 2px;
+  background: #ffc53a;
+  color: #17231c;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
 .plan-line {
   font-size: 0.9375rem;
   font-weight: 500;
@@ -433,6 +442,10 @@
   }
   .plan-line {
     display: none;
+  }
+  .plan-first {
+    display: inline-block;
+    margin-inline: 0;
   }
   .plan li::after {
     flex: none;

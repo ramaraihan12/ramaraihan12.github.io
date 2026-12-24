@@ -90,7 +90,7 @@
 .work p {
   margin-top: 0.7rem;
 }
-.work .mid {
+.work * + .mid {
   margin-top: 1.9rem;
 }
 .names {
@@ -100,6 +100,18 @@
 }
 .names li {
   margin-right: 1.1rem;
+}
+.names-first {
+  display: grid;
+  gap: 0.35rem;
+}
+.names-first span {
+  display: block;
+  padding-left: 1.3rem;
+  line-height: 1.3;
+}
+.work .names-first + .big {
+  margin-top: 2.2rem;
 }
 /* Each name with a dab of the paint its place wears. */
 .names a {
@@ -170,6 +182,9 @@
   }
   .names li {
     margin: 0;
+  }
+  .names-first {
+    grid-template-columns: 1fr;
   }
   .names a {
     display: block;

@@ -32,6 +32,9 @@ export const stops = [
   "ronda",
 ] as const satisfies readonly PlaceId[];
 
+/** For someone with a minute: a full-stack app, a RAG app, and one that is both. In walking order. */
+export const startHere: readonly PlaceId[] = ["warung-pos", "docs-rag-assistant", "invoice-flow"];
+
 /** Ink and accent are both at least 4.5:1 on the ground, so ground reads on either of them too. */
 export const paint: Record<PlaceId, Paint> = {
   gate: { ground: "#0f4a45", ink: "#f6efd6", accent: "#ffc53a" },
