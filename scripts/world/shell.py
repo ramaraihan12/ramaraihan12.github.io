@@ -119,7 +119,7 @@ def build(K):
         (1.9, -0.12, 2.96),
         (1.9, -0.12, 3.38),
         (-1.9, -0.12, 3.38),
-        title="SALATIGA · JAWA TENGAH",
+        title="SALATIGA, JAWA TENGAH",
         bg="#14423c",
         ink="#f0ecd6",
         edge="#d6a032",

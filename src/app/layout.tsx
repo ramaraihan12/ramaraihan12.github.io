@@ -3,11 +3,19 @@ import { Overpass } from "next/font/google";
 import type { ReactNode } from "react";
 import { layoutCopy } from "@/content/copy";
 import { site } from "@/content/site";
-import { ogImage } from "@/lib/og";
 import "./globals.css";
 
 // The street's own lettering: the signs in the scene are painted in it too.
 const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass" });
+
+/** The link preview card. scripts/world/card.py takes the picture. */
+const card = {
+  url: "/og.png",
+  width: 1200,
+  height: 630,
+  type: "image/png",
+  alt: `A street gate at dusk in the rain, with "${site.name}" in white tubes above it and shops along the wet road behind. ${site.role}, ${site.location}.`,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -22,13 +30,13 @@ export const metadata: Metadata = {
     title: `${site.name} · ${site.role}`,
     description: site.description,
     locale: "en_US",
-    images: [ogImage],
+    images: [card],
   },
   twitter: {
     card: "summary_large_image",
     title: `${site.name} · ${site.role}`,
     description: site.description,
-    images: [ogImage],
+    images: [card],
   },
 };
 

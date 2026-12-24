@@ -167,13 +167,6 @@ export const notFoundCopy = {
   list: "Everyone who lives here",
 } as const;
 
-/** From src/app/og.png/route.tsx, the link preview card. */
-export const ogCopy = {
-  kicker: `${site.role} · ${site.location}`,
-  title: ["Rama", "Raihan"],
-  tagline: "Laravel and Next.js web apps. Lately AI apps too: RAG, agents, chatbots and automation.",
-} as const;
-
 /** Printed to the browser console for anyone who opens it. One entry per line. */
 export const consoleGreeting = [
   "Hi. If you're reading this, you probably build things too.",
