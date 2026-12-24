@@ -5,7 +5,7 @@ export type Clip = Spot<"film" | "bench" | "channel"> & {
   /** Where it was cut from, 0 to 1 along the long video. */
   start: number;
   end: number;
-  /** Where the face is in the wide frame, 0 to 1. The vertical crop follows it. */
+  /** Where the face is in the wide frame, 0 to 1. The vertical crop is set around it. */
   face: number;
   crop: Span;
   subtitles: Span;
@@ -58,7 +58,7 @@ export const create = (seed = 1) =>
             [1.4, () => {
               s.step = "cropping";
               s.clips.forEach((c) => k.run(c.crop, 0.9));
-              line = "Each one is cropped to a tall frame that follows the face.";
+              line = "Each one is cropped to a tall frame around the face.";
             }],
             [1.1, () => {
               s.step = "subtitles";

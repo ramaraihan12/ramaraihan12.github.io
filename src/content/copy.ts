@@ -69,9 +69,9 @@ export const workCopy = {
   title: `${countWord(aiProjects.length, true)} AI apps and tools I built`,
   lead: "Most are live. They run on free tiers, so the first load can take a few seconds and there are daily limits.",
   webTitle: "Web apps, and the plumbing under them",
-  webLead: "No model in these. Each one is built for a bad day, like the internet dropping at the till.",
+  webLead: "No model in these. Each one is built for a bad day, like the internet dropping at the till or a payment callback landing mid-deploy.",
   otherTitle: "Other things I've built",
-  walk: "Every project has a place on this street. Stop at one, cause its bad day, and watch what it does about it.",
+  walk: "Every project has a place on this street. Stop at one and watch it work. Most have a bad day you can cause.",
   private: "My code from work is in private repos, so it isn't listed here.",
 } as const;
 
@@ -87,8 +87,8 @@ export const upstreamCopy = {
 /** The same few words on every project's wall. */
 export const stopCopy = {
   sim: "A small simulation",
-  /** Under the buttons. `label` is what the project's own link says. */
-  simNote: (label: string) => `This is a small simulation of the app. The real one is behind “${label}”.`,
+  /** Under the buttons. */
+  simNote: "This is a small simulation. The links below go to the real project.",
   noScript: "The simulation on this wall needs JavaScript.",
   flow: "How a request moves through it",
   stack: "Built with",
@@ -121,6 +121,7 @@ export const howCopy = {
   embed: `Then the model, running on my laptop through Ollama, turns those tokens into ${retrieval.dims.toLocaleString("en-US")} numbers. Here are the first ${retrieval.queryHead.length}.`,
   embedLabel: `The first ${retrieval.queryHead.length} numbers`,
   retrieve: `Those numbers get compared with ${retrieval.points.length} short notes I wrote about myself and my work. The ${countWord(topK)} closest come back, and those are the sources above.`,
+  allNotes: `All ${retrieval.points.length} notes`,
 } as const;
 
 export const toolsCopy = {

@@ -103,7 +103,9 @@ export function Ronda() {
             ))}
           </ol>
         </div>
-        <p id="retrieve">{howCopy.retrieve}</p>
+        <p id="retrieve">
+          {howCopy.retrieve} <a href={`${site.source}/blob/main/scripts/notes.json`}>{howCopy.allNotes}</a>
+        </p>
       </div>
     </Wall>
   );

@@ -13,7 +13,7 @@
 /** closer.json: every question scored against every note. scores[i] belongs to points[i]. */
 export type CloserData = { model: string; dims: number; questions: { id: string; text: string; scores: number[] }[] };
 
-/** retrieval.json points have these (plus x, y). scores[i] belongs to points[i]. */
+/** retrieval.json points have these. scores[i] belongs to points[i]. */
 export type NoteRef = { source: string; text: string; group: string };
 
 /** 0 is the first card (left, or top on a phone), 1 the second. */
@@ -47,7 +47,7 @@ export type Run = { seed: number; next(): Pair };
 /** How many pairs each question stays for. */
 export const QUESTION_EVERY = 3;
 
-/** The streak that counts as beating the game (and fires game-perfect). */
+/** The streak that counts as beating the game. */
 export const STREAK_GOAL = 10;
 
 /**

@@ -20,7 +20,7 @@ export async function Stop({ project, short, cut }: { project: Project; short?: 
       {sim ? (
         <BadDay
           place={name}
-          note={stopCopy.simNote(demoLabel ?? stopCopy.demo)}
+          note={stopCopy.simNote}
           first={{ actions: sim.actions(), readouts: sim.readouts(), status: sim.status() }}
         />
       ) : null}

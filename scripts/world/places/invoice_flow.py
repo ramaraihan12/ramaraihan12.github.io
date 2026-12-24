@@ -131,7 +131,7 @@ def build(K):
         (a, F + 0.44, z1),
         dens=0.9,
         title="invoice-flow",
-        line="checks the math before anyone pays",
+        line="checks the math before you approve",
         bg="#0a5d63",
         ink="#fff6dc",
         edge="#ffd23e",

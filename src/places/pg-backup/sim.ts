@@ -92,7 +92,7 @@ export const create = (seed = 1) =>
       };
       s.drill = d;
       k.go(d.scratch, "standing", 0.5);
-      line = "It makes an empty scratch database, away from the real one.";
+      line = "It makes an empty scratch database next to the real one.";
 
       const finish = (result: "pass" | "fail") => {
         d.step = "drop";
@@ -119,7 +119,7 @@ export const create = (seed = 1) =>
       }
       k.after(2.5, () => {
         d.step = "row counts";
-        line = "Now it compares the row count of every table with the original.";
+        line = "Now it compares every table's row count with the one saved at backup time.";
       });
       d.tables.forEach((table, i) => k.after(2.9 + i * 0.35, () => (table.restored = table.expected)));
       k.after(4.4, () => {

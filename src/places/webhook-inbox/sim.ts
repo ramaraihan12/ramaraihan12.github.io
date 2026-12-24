@@ -30,7 +30,7 @@ export type State = {
 const MAX_TRIES = 8;
 /** Seconds after each failed try. The real ones start at about 2 s and grow up to an hour. */
 const WAITS = [0.4, 0.5, 0.6, 0.75, 0.9, 1.1, 1.3];
-const COMING = "A payment callback comes in. Its signature is checked first.";
+const COMING = "A payment callback comes in. Its signature or token is checked first.";
 const SOURCES = ["midtrans", "xendit", "github"] as const;
 
 export const create = (seed = 1) =>
@@ -187,7 +187,7 @@ export const create = (seed = 1) =>
         if (news) return news;
         if (!s.app.up) {
           if (dead) return `${plural(dead, "callback")} used all 8 tries and ${dead === 1 ? "is" : "are"} set aside. You can replay ${them} once the app is back.`;
-          if (kept) return "Your app is down. Callbacks are stored and tried again, with a longer wait each time.";
+          if (kept) return "Your app is down. Callbacks are stored and tried again, with a wait in between.";
           return "Your app is down. Callbacks keep coming in.";
         }
         if (dead) return `Your app is up. ${plural(dead, "callback")} set aside, ready to replay.`;

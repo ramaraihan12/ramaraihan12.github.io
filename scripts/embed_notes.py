@@ -2,13 +2,12 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "tokenizers"]
 # ///
-"""Builds src/content/retrieval.json, the data behind the retrieval scene at the top of the site.
+"""Builds src/content/retrieval.json, the data behind the answer at the end of the street.
 
 Embeds every note in scripts/notes.json (with a one-line context header) and the question with a
-local model through Ollama, ranks the notes by cosine similarity, and squashes all the vectors
-down to 2D with PCA so they can be drawn on a canvas. The question's tokens come from the same
-model's tokenizer, and its whole embedding is saved too (queryVector). The tokens, numbers and
-scores on the site are the real ones from this run.
+local model through Ollama and ranks the notes by cosine similarity. The question's tokens come
+from the same model's tokenizer. The tokens, numbers and scores on the site are the real ones
+from this run.
 
     ollama pull qwen3-embedding:0.6b
     uv run scripts/embed_notes.py
@@ -60,27 +59,6 @@ def main() -> None:
     scores = docs @ query
     top = np.argsort(-scores)[:TOP_K]
 
-    # PCA on the notes, then the question goes through the same projection.
-    mean = docs.mean(axis=0)
-    _, _, vt = np.linalg.svd(docs - mean, full_matrices=False)
-    axes = vt[:2].T
-    # SVD signs are arbitrary. If a map already exists, flip each axis to match it so a re-run
-    # (after editing a note) doesn't mirror the whole map.
-    prev = ROOT / "src/content/retrieval.json"
-    if prev.exists():
-        old = {p["source"]: (p["x"], p["y"]) for p in json.loads(prev.read_text(encoding="utf-8"))["points"]}
-        idx = [i for i, n in enumerate(notes) if n["source"] in old]
-        if idx:
-            old_xy = np.array([old[notes[i]["source"]] for i in idx])
-            proj = (docs[idx] - mean) @ axes
-            for k in range(2):
-                if proj[:, k] @ old_xy[:, k] < 0:
-                    axes[:, k] *= -1
-    flat = (docs - mean) @ axes
-    q2 = (query - mean) @ axes
-    scale = np.abs(flat).max()
-    flat, q2 = flat / scale, q2 / scale
-
     tok = Tokenizer.from_pretrained(TOKENIZER)
     ids = tok.encode(QUESTION, add_special_tokens=False).ids
     tokens = [{"text": tok.decode([i]), "id": i} for i in ids]
@@ -92,19 +70,13 @@ def main() -> None:
         "dims": int(docs.shape[1]),
         "tokens": tokens,
         "queryHead": [round(float(v), 4) for v in query[:VECTOR_HEAD]],
-        # All of the question's numbers, for art drawn from the real vector. Rounded to keep
-        # the file small; the scores above use the full precision.
-        "queryVector": [round(float(v), 4) for v in query],
-        "query": {"x": round(float(q2[0]), 4), "y": round(float(q2[1]), 4)},
         "points": [
             {
-                "x": round(float(flat[i, 0]), 4),
-                "y": round(float(flat[i, 1]), 4),
                 "group": n["group"],
                 "source": n["source"],
                 "text": n["text"],
             }
-            for i, n in enumerate(notes)
+            for n in notes
         ],
         "top": [{"index": int(i), "score": round(float(scores[i]), 3)} for i in top],
     }
