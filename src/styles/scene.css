@@ -100,7 +100,7 @@ html:not(.js) .scene {
   .js .scene {
     position: sticky;
   }
-  [data-world="still"] [data-past] .gate-still {
+  html:not([data-world="lost"]) [data-past] .gate-still {
     display: none;
   }
   .scene {
