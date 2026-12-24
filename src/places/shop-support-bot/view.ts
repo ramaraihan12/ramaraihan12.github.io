@@ -52,7 +52,8 @@ export const view: ViewModule = {
       full = false,
       pan = 0,
       angry = 0;
-    const read = (): V3 => V.add(mbak.mouth(), [0.27, 0.1, -0.42]),
+    // in front of her chest, a point that stays put: one that follows her mouth pulls her over the counter
+    const read = V.add(mbak.home(), [0.36, 0.08, 1.08]),
       rest = (side: "L" | "R"): Move => ({ to: null, side }),
       ring = (): Move[] => [
         { to: up(bell, 0.13), side: "L", look: bell, pace: 2.6 },
@@ -138,12 +139,13 @@ export const view: ViewModule = {
         if (k.id !== chat) {
           if (chat >= 0) {
             held = false;
+            if (person > 0.5) mbak.do([rest("R")]);
             mbak.look(null);
             c.sound.play("plug");
             mas.look(null);
             mas.do([
-              { to: up(post, -0.1), side: "L", look: post, pace: 2.6, hold: 0.1 },
-              ...(upset ? [...ring(), ...ring(), ...ring(), { to: null, side: "L" as const, look: () => mbak.mouth() }] : [rest("L")]),
+              { to: V.add(post, [0.06, 0.1, -0.16]), side: "L", go: [mas.home()[0], mas.home()[1] - 0.09, 0], look: post, pace: 1.6, hold: 0.1 },
+              ...(upset ? [...ring(), ...ring(), ...ring(), { to: null, side: "L" as const, go: null, look: () => mbak.mouth() }] : [{ ...rest("L"), go: null }]),
             ]);
           }
           chat = k.id;
@@ -159,8 +161,11 @@ export const view: ViewModule = {
             if (k.step === "handing over") {
               c.sound.play("tube");
               mbak.do([
+                ...(scoop ? [{ to: up(beans, 0.08), side: "L" as const, pace: 1.6, then: () => (scoop = full = false) }, rest("L")] : []),
                 { to: up(take, -0.12), side: "R", look: take, pace: 1.7, hold: 0.45 },
-                { to: read, side: "R", look: read, hold: 1.5, pace: 1.2 },
+                // down beside her first, so the slip doesn't cross her face
+                { to: [take[0], take[1] + 0.08, 1.2], side: "R", look: take, pace: 1.3 },
+                { to: read, side: "R", look: read, hold: 1.5 },
                 { to: read, side: "R", look: () => mas.mouth(), hold: 1.2 },
                 { to: up(ledger[0], 0.06), side: "R", look: ledger[0], hold: 0.2, then: () => (held = false) },
                 { to: ledger[1], side: "R", look: ledger[0], hold: 0.4, pace: 0.8 },
@@ -169,7 +174,7 @@ export const view: ViewModule = {
             }
             if (k.step === "done" && k.kind === "own") mas.nod();
             if (k.step === "done" && k.kind === "other")
-              mas.do([{ to: () => V.add(mas.mouth(), [-0.02, 0.13, 0.12]), side: "R", look: a.face, hold: 1.3, pace: 1.3 }, rest("R")]);
+              mas.do([{ to: () => V.add(mas.mouth(), [0.02, 0.21, 0.17]), side: "R", look: a.face, hold: 1.3 }, rest("R")]);
           }
           step = now;
         }

@@ -112,7 +112,7 @@ def _split(m, S, legs):
         t = Body()
         t.p = [p for p, i in zip(s.p, g) if i == q]
         if q == 0:
-            t.skull, t.holes, t.over = s.skull, s.holes, s.over
+            t.skull, t.holes, t.over, t.edge = s.skull, s.holes, s.over, s.edge
         out.append((t, t._raw(res)))
     n = sum(len(r[1]) for _, r in out)
     ms = []
@@ -154,8 +154,8 @@ def _weights(m, S, r, soft=0.018):
     if not r.get("tail") and m.limb is None:
         t = np.clip((z - (w0 - (0.05 if r["sit"] else 0.10))) / 0.26, 0, 1)
         t = t * t * (3 - 2 * t)
-        # cloth over both legs, a skirt or an apron: it swings between them
-        if not r["sit"] and "hipR" in r["j"]:
+        # cloth over both legs, a skirt or an apron: it swings between them. A shirt that ends at the hips stays with the hips.
+        if not r["sit"] and "hipR" in r["j"] and z.min() < r["j"]["hipR"][2] - 0.12:
             x = np.clip(m[0][:, 0] / 0.22 + 0.5, 0, 1)
             cloth = z < r["j"]["hipR"][2]
             J[cloth] = np.c_[np.full(len(z), 9), np.full(len(z), 12), np.round((1 - x * x * (3 - 2 * x)) * 255)].astype(int)[cloth]
@@ -171,6 +171,7 @@ class Body:
         s.marks = []
         s.holes = []
         s.over = []
+        s.edge = None
 
     def ell(s, c, r, col, k=0.03, fold=None):
         s.p.append(("e", np.array(c, float), np.array(r, float), col, k, fold))
@@ -192,6 +193,12 @@ class Body:
     def collar(s, y, z, r, h, col):
         """a stand-up collar of its own, finer than the shirt, so its edge round the neck is clean. z is its top."""
         s.over.append((Body().drum((0, y, z - h / 2), (r, r * 0.98), h / 2, col, 0.004, 0.007), 0.0062, 420))
+        return s
+
+    def hem(s, z, top, out=0.012):
+        """a garment ends at height z in one level edge. Below top it hangs straight down, and there it widens by out, clear of what is
+        worn under it. Sleeves are shapes of their own, so in somebody with a rig it only cuts the trunk."""
+        s.edge = (z, top, out)
         return s
 
     def _d(s, q, P):
@@ -232,8 +239,13 @@ class Body:
                 H.append(np.maximum(q[1], q[2]) + r)
         lo = np.min(L, 0) - 0.06
         hi = np.max(H, 0) + 0.06
+        if s.edge:
+            lo[2] = min(lo[2], s.edge[0] - 0.06)
         n = np.ceil((hi - lo) / res).astype(int) + 1
         G = np.stack(np.meshgrid(*[lo[i] + np.arange(n[i]) * res for i in range(3)], indexing="ij"), -1).astype("f4")
+        z = G[..., 2]
+        if s.edge:
+            G = np.concatenate([G[..., :2], np.maximum(z, s.edge[1])[..., None]], -1)
         D = None
         for q in s.p:
             d, _, k = s._d(q, G)
@@ -246,6 +258,13 @@ class Body:
             d = -s._d(q, G)[0]
             h = np.clip(0.5 + 0.5 * (d - D) / 0.006, 0, 1)
             D = D * (1 - h) + d * h + 0.006 * h * (1 - h)
+        if s.edge:
+            e, top, out = s.edge
+            t = np.clip((top + 0.10 - z) / 0.10, 0, 1)
+            D = D - out * t * t * (3 - 2 * t)
+            k = 1.5 * res  # rounder than the grid is coarse, or the edge itself gets teeth
+            h = np.clip(0.5 + 0.5 * (e - z - D) / k, 0, 1)
+            D = D * (1 - h) + (e - z) * h + k * h * (1 - h)
         V, F, N, _ = marching_cubes(D, 0.0, spacing=(res,) * 3)
         V = V + lo
         # outward faces
@@ -506,7 +525,7 @@ def stand(shirt, trousers, cap=None, R=None, L=None, sash=None, tris=1.0):
     arm = {1: R or ((0.245, -0.01, 1.08), (0.225, 0.08, 0.865)), -1: L or ((-0.245, -0.01, 1.08), (-0.225, 0.08, 0.865))}
     s.ell((0, 0, 1.12), (0.172, 0.120, 0.30), J, 0.05, fd).cap((-0.13, 0, 1.355), (0.13, 0, 1.355), 0.070, 0.070, J, 0.05).collar(
         0.004, 1.450, 0.0615, 0.08, J
-    ).ell((0, 0, 0.92), (0.170, 0.128, 0.10), J, 0.04, fd)
+    ).ell((0, 0, 0.92), (0.170, 0.128, 0.10), J, 0.04, fd).hem(0.81, 0.93)
     for x in (-1, 1):
         e, p = (np.array(v, float) for v in arm[x])
         w = p - (p - e) / np.linalg.norm(p - e) * 0.06
@@ -671,6 +690,10 @@ def walker():
         (-0.245, -0.02, 1.08), (-0.23, 0.07, 0.90), 0.042, 0.034, J, 0.03
     ).collar(
         0.004, 1.454, 0.0625, 0.08, J
+    ).ell(
+        (0, 0, 0.93), (0.172, 0.126, 0.11), J, 0.05, fd
+    ).hem(
+        0.81, 0.93, 0.02
     )
     g.ell((0, 0, 0.88), (0.165, 0.125, 0.14), "#2b2e36", 0.04, fd)
     k.ell((0.148, 0.235, 1.285), (0.030, 0.034, 0.042), SK, 0.02).ell((-0.225, 0.095, 0.85), (0.026, 0.032, 0.045), SK, 0.02)

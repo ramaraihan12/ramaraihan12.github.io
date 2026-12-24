@@ -34,11 +34,13 @@ RX = 3.6
 RY0, RY1 = -18.0, layout.END + 9
 
 
-def settle(F, x, head=None):
+def settle(F, x, head=None, arm=None, skin=None):
     """a body is several closed meshes pushed into each other: face into hijab, wrist into sleeve. What lies inside gets no light at
     all, and that black would bleed out along the edge, so it takes the light of its nearest neighbours in the open.
     Then the noise of baking per corner is evened out. x is light per vertex, one column per lamp group.
-    head says how much each vertex is the head's: with one lamp behind them a face would be a dark spot, so its dark side is filled in."""
+    head says how much each vertex is the head's: with one lamp behind them a face would be a dark spot, so its dark side is filled in.
+    arm is the same for arms and hands: they were baked at rest, and what lay in shadow there comes up into the light when they lift.
+    skin says where it is bare: a hand has to match the face, but a sleeve hangs beside the shirt's own dark side."""
     x = x.reshape(len(x), -1).copy()
     E = np.unique(np.sort(np.r_[F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1), axis=0)
     a, b = np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]]
@@ -64,19 +66,23 @@ def settle(F, x, head=None):
         x = 0.45 * x + 0.55 * near(x, np.ones(len(x)))[0]
     if head is not None and (head > 0.5).sum() > 50:
         for _ in range(12):  # from the shirt to the chin without a seam
-            head = 0.4 * head + 0.6 * near(head[:, None], np.ones(len(x)))[0][:, 0]
+            head, arm = (0.4 * w + 0.6 * near(w[:, None], np.ones(len(x)))[0][:, 0] for w in (head, arm))
         top = np.maximum(np.percentile(x[head > 0.5], 85, axis=0), 0.9 * np.percentile(x[head < 0.5], 75, axis=0))
-        x += head[:, None] * (np.maximum(x, 0.55 * top + 0.45 * x) - x)
+        body = np.percentile(x[(head < 0.5) & (arm < 0.5)], 85, axis=0)
+        skin = skin[:, None]
+        for w, t, k in ((head, top, 0.55), (arm, np.where(skin, (body + top) / 2, body), np.where(skin, 0.72, 0.5))):
+            x += w[:, None] * (np.maximum(x, k * t + (1 - k) * x) - x)
     return x
 
 
-def headof(p):
-    """the vertices that go with the head bone, for somebody with a rig"""
+def limbs(p):
+    """how much each vertex goes with the head, and with an arm, and whether it is skin, for somebody with a rig"""
     q = p.get("part")
     if not q or not q.get("rig") or q["rig"].get("tail"):
-        return None
+        return None, None, None
     J = q["J"].astype(float)
-    return ((J[:, 0] == 2) * J[:, 2] + (J[:, 1] == 2) * (255 - J[:, 2])) / 255
+    of = lambda *b: (np.isin(J[:, 0], b) * J[:, 2] + np.isin(J[:, 1], b) * (255 - J[:, 2])) / 255
+    return of(2), 0.3 * of(3, 6) + of(4, 5, 7, 8), np.abs(p["tri"][2] - sdf.hexc(sdf.SK)).sum(1) < 0.02
 
 
 def fill(K, i):
@@ -312,7 +318,7 @@ def run(name):
         for p in K.VC:
             if "tri" in p and len(p["tri"][0]) > 300:
                 q = slice(p["at"], p["at"] + len(p["tri"][0]))
-                vl[q] = settle(np.asarray(p["tri"][1])[:, :3], vl[q], headof(p))
+                vl[q] = settle(np.asarray(p["tri"][1])[:, :3], vl[q], *limbs(p))
         np.savez_compressed(f"{RAW}/{fn}.npz", *[r.astype("f2") for r in res])
         lsc = grey(res + [None] * (4 - len(res)), f"{OUT}/{fn}.light", 66)
         vs = [max(1e-3, float(np.percentile(vl[:, k], 99.5))) if len(ov) else 1.0 for k in range(4)]
@@ -501,7 +507,7 @@ def shade(K, org, sc, bg):
         np.add.at(a, li, x.reshape(-1, 4)[:, :3].mean(1))
         np.add.at(n, li, 1)
         a /= np.maximum(n, 1) * 0.9
-        out[s] = np.clip(settle(F, a, headof(p))[:, 0] if len(a) > 300 else a, 0.04, 1)
+        out[s] = np.clip(settle(F, a, *limbs(p))[:, 0] if len(a) > 300 else a, 0.04, 1)
         o.hide_render = True
     return out
 

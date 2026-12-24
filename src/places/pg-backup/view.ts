@@ -266,8 +266,10 @@ export const view: ViewModule = {
     const clip = c.part("clipboard"),
       red = c.part("red"),
       stand = a.trolley as [V3, V3],
-      // by the ring on top: lower than that he can't reach without kneeling
-      GRIP = 0.43;
+      // by the ring on top
+      GRIP = 0.37,
+      // at the end of the trolley, clear of its deck
+      by: V3 = [stand[1][0] - 0.14, stand[0][1] + 0.38, 0];
     let where = 0,
       held = false,
       had = false,
@@ -282,9 +284,16 @@ export const view: ViewModule = {
           {
             to: grip(where),
             side: "R",
+            go: by,
             look: grip(where),
             hold: 0.15,
             then: () => (held = true),
+          },
+          {
+            to: V.add(V.mix(grip(where), grip(to), 0.4), [0.05, 0, 0.2]),
+            side: "R",
+            look: grip(to),
+            pace: 0.8,
           },
           {
             to: grip(to),
@@ -297,7 +306,7 @@ export const view: ViewModule = {
               where = to;
             },
           },
-          { to: null, side: "R", go: null },
+          { to: null, side: "R", go: null, pace: 0.6 },
           ...tick(2),
           { to: null, side: "R" },
         ];
@@ -743,8 +752,17 @@ export const view: ViewModule = {
           else if (d?.step === "restore" || now.startsWith("stored"))
             c.sound.play("plug");
           if (d?.result === "pass" && !heard.includes("pass")) man.nod();
-          if (d?.step === "row counts" && !held)
+          const hurt =
+            (now.includes("true") && !heard.includes("true")) ||
+            (d?.result && d.result !== "pass" && !heard.includes(d.result));
+          if (!held && (d?.step === "row counts" || (now.startsWith("stored") && !heard.startsWith("stored"))))
             man.do([...tick(8), { to: null, side: "R" }]);
+          // round to the shelf, arm out: that one there
+          else if (!held && hurt)
+            man.do([
+              { to: V.add(man.home(), [-0.12, 0.46, 1.22]), side: "R", look: shelves[bay(s.backups[s.backups.length - 1].id)][2], hold: 1.6 },
+              { to: null, side: "R" },
+            ]);
         }
         heard = now;
         const busy = s.backups[s.backups.length - 1];

@@ -152,6 +152,8 @@ def torso(z0, hi=False, arms="slip"):
             k.cap((x * 0.19, 0.24, z0 + 0.20), (x * 0.15, 0.36, z0 + 0.165), 0.028, 0.024, SKIN, 0.01).ell(
                 (x * 0.14, 0.40, z0 + 0.158), (0.036, 0.052, 0.020), SKIN, 0.015
             )
+    if z0 > 0.8:  # sitting down, the lap takes the shirt's edge
+        s.hem(z0 - 0.055, z0 + 0.08)
     q = 1.25 if hi else 1
     return s.mesh(0.0125 if hi else 0.019, int(900 * q)), k.mesh(0.0085 if hi else 0.012, int(620 * q))
 

@@ -72,15 +72,22 @@ export const view: ViewModule = {
     const op = c.person("operator"),
       who = c.person("caller"),
       note: V3 = [tape[0] + 0.34, tape[1] + 0.06, tape[2] + 0.27],
-      stand = a.stand as V3;
-    let hands = false;
+      stand = a.stand as V3,
+      /** between the first two lines, with both sockets in reach: her place while line 1 is cut */
+      mid: V3 = [stand[0] - 0.05, jack[1][1] + 0.5, 0];
+    let hands = false,
+      /** where her hand sits on the plug, wherever that is by now */
+      held: V3 = jack[0],
+      place: V3 | null = null;
     op.habits([
       () => [
         { to: note, side: "R", hold: 1.4, look: note },
         { to: null, side: "R" },
       ],
       () => [
-        { to: () => V.add(op.mouth(), [0, -0.06, 0.03]), side: "L", hold: 0.9 },
+        // feels whether the first plug sits tight. A hand at her headset hid her face
+        { to: V.add(jack[0], [-0.2, 0.03, 0.02]), side: "L", hold: 0.3, look: jack[0], pace: 0.85 },
+        { to: V.add(jack[0], [-0.17, 0.03, 0.05]), side: "L", hold: 0.5, look: jack[0], pace: 1.4 },
         { to: null, side: "L" },
       ],
     ]);
@@ -159,12 +166,14 @@ export const view: ViewModule = {
     const glow = [0, 0, 0, 0],
       bad = [0, 0, 0, 0];
     let plug = 0,
+      slide = 0,
+      tug = 0,
       out = 0,
       arm = 0,
       B = 0,
       live = 1,
-      side = -1,
       rest = 0,
+      known = -1,
       lit = false,
       asked = false,
       rows = 0,
@@ -306,14 +315,20 @@ export const view: ViewModule = {
           waits = mine?.status === "waiting",
           last = s.keys[0].last;
         if (to < 0) to = Math.max(0, LINES.indexOf(last as Provider));
-        const quick = Math.min(1, dt * 11);
-        const apart = Math.abs(to - plug);
-        out += ((apart > 0.06 ? 0.26 : waits ? 0.15 : 0) - out) * Math.min(1, dt * 9);
-        if (out > 0.1 || apart < 0.06 || c.reduced)
-          plug += c.reduced ? to - plug : Math.max(-1.2 * dt, Math.min(1.2 * dt, (to - plug) * quick)); // no faster than she walks
+        const apart = Math.abs(to - plug),
+          // it waits in its socket until her hand is on it
+          grip = hands && op.there("L");
+        const pull = !grip ? 0 : apart > 0.06 ? 0.22 : waits ? 0.15 : 0;
+        if (c.reduced) [plug, out] = [to, pull];
+        else {
+          tug += ((pull - out) * 70 - tug * 16) * dt;
+          out += tug * dt;
+          slide += ((grip && out > 0.1 ? (to - plug) * 18 : 0) - slide * 8.5) * dt;
+          plug += slide * dt;
+        }
         const i0 = Math.min(2, Math.floor(plug)),
           at = V.mix(jack[i0], jack[i0 + 1], plug - i0),
-          shake = waits && !c.reduced ? Math.sin(t * 46) * 0.008 : 0,
+          shake = waits && grip && !c.reduced ? Math.sin(t * 46) * 0.008 : 0,
           tip: V3 = [at[0] - 0.02 - out, at[1] + shake, at[2]],
           bodyC: V3 = [tip[0] - 0.13, tip[1], tip[2] - 0.012];
         S.box([tip[0] - 0.01, tip[1], tip[2]], [0.12, 0.055, 0.055], [0.7, 0.5, 0.18], 0.15);
@@ -443,32 +458,39 @@ export const view: ViewModule = {
           S.box([p[0] + Math.sin(yaw) * 0.1, p[1] - Math.cos(yaw) * 0.1, p[2] - 0.005], [0.03, 0.1, 0.02], col, 0, yaw);
           if (f > 0) S.box([p[0], p[1], p[2] + 0.03 + flap * 0.5], [0.3, 0.07, 0.015 + Math.abs(flap)], col, 0, yaw);
         }
-        // ---- the operator: her hand goes with the plug, she notes each answer on the strip, and looks up when a line snaps
-        // she stays at the board for a moment, in case the next question is right behind
-        const work = out > 0.05 || waits || apart > 0.06;
+        // ---- the operator: her hand is on the plug while your question is out or a line has to change, and she notes the
+        // answer on the strip. She stays at the board for a moment, in case the next question is right behind
+        const work = waits || apart > 0.06 || out > 0.05 || s.requests.some((r) => r.key === "your app" && r.status === "trying"),
+          base = up && to === 0 && plug < 0.3 ? null : mid,
+          spot = hands && place ? mid : base; // no walking off with a hand on the plug
         rest = work ? 0 : rest + dt;
-        const busy = work || (hands && rest < 0.6);
-        // one step along the board, so the plug is within an arm's reach, and again when it changes lines
-        const step = () => {
-          side = to;
-          op.go([stand[0], Math.min(stand[1], jack[to][1] + 0.66), 0], 1.7);
-          op.look(jack[to]);
-        };
-        if (busy && hands && to !== side) step();
-        if (busy !== hands) {
+        const free = hands || lit || !asked, // not while she's off to light the lantern
+          busy = free && (work || (hands && rest < 0.6));
+        held = [bodyC[0] - 0.05, bodyC[1] + 0.04, bodyC[2]];
+        if (busy !== hands || (busy && spot !== place)) {
           hands = busy;
-          if (busy) {
-            op.do([]);
-            step();
-            op.reach(() => [bodyC[0] - 0.05, bodyC[1] + 0.04, bodyC[2]], "L", 2.4);
-          } else {
-            op.reach(null, "L");
-            op.look(null);
+          place = spot;
+          if (busy) op.do([{ to: () => held, side: "L", go: spot, look: () => jack[Math.round(plug)], pace: 0.9, hold: 60 }]);
+          else
             op.do([
-              { to: note, side: "R", hold: 0.7, look: note, go: null },
+              { to: null, side: "L", go: base },
+              { to: note, side: "R", hold: 0.7, look: note },
               { to: null, side: "R" },
             ]);
-          }
+        }
+        // line 1 is back: so is she
+        if (!hands && place && !base && op.idle) {
+          op.go(null, 0.8);
+          place = null;
+        }
+        // a question she has seen before: the answer is in the pigeonholes
+        const again = s.requests.find((r) => r.key === "your app" && r.cache === "hit");
+        if (again && again.id !== known && free && !hands) {
+          known = again.id;
+          op.do([
+            { to: V.add(spot ?? stand, [0.08, -0.55, 1.5]), side: "L", go: spot, look: slot(1), hold: 1.1 },
+            { to: null, side: "L" },
+          ]);
         }
         if (stopT > 0.98) op.glance(phone[0], 1.2);
         // ---- sparks where the line ends, and at the board when a try fails
@@ -509,15 +531,16 @@ export const view: ViewModule = {
             asked = true;
             if (p.since < 2.6 && !hands)
               op.do([
+                { to: null, side: "L", go: null, look: a.flame },
                 {
                   to: V.add(a.flame, [0, -0.07, -0.12]),
                   side: "R",
                   hold: 0.4,
-                  pace: 1.3,
+                  pace: 0.85,
                   look: a.flame,
                   then: () => (lit = true),
                 },
-                { to: null, side: "R" },
+                { to: null, side: "R", go: base },
               ]);
           }
           if (p.since > 2.6 || c.reduced) lit = true;

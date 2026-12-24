@@ -200,6 +200,8 @@ export const view: ViewModule = {
               lens = k.signature === "good" ? 1 : -1;
               lensT = 1.5;
               if (lens > 0) acks.push(0);
+              // not that one: a flat hand toward the box
+              else pak.do([{ to: V.add(pak.home(), [-0.08, -0.46, 1.32]), side: "L", look: a.basket, hold: 1.2, pace: 1.3 }, { to: null, side: "L" }]);
               c.sound.play(lens > 0 ? "arrive" : "known");
             }
           }

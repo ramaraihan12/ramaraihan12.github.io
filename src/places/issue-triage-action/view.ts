@@ -219,14 +219,15 @@ export const view: ViewModule = {
 
     const man = c.person("warden"),
       chin = (): V3 => V.add(man.mouth(), [-0.03, 0.02, -0.07]);
-    const near: V3 = [3.72, 50.72, 0.1],
+    // where he stands to touch a slip: off the paved step under the board, with the slip a bent arm away
+    const by = (p: V3): V3 => [3.95, p[1] - 0.38, 0.1],
       last5 = spot(N - 1);
     // idle, he steps up and smooths down the last place on the board, or thinks
     man.habits([
       () => [
-        { to: [last5[0] - 0.02, last5[1] - 0.2, last5[2] - 0.1], side: "L", go: near, look: last5, hold: 0.25 },
-        { to: [last5[0] - 0.02, last5[1] - 0.15, last5[2] - 0.35], side: "L", look: last5, hold: 0.2, pace: 0.8 },
-        { to: null, side: "L", go: null },
+        { to: [last5[0] - 0.02, last5[1] - 0.2, last5[2] - 0.2], side: "L", go: by(last5), look: last5, hold: 0.25 },
+        { to: [last5[0] - 0.02, last5[1] - 0.15, last5[2] - 0.45], side: "L", look: last5, hold: 0.2, pace: 0.8 },
+        { to: null, side: "L", go: null, pace: 0.6 },
       ],
       () => [{ to: chin, side: "L", hold: 0.9 }, { to: null, side: "L" }],
     ]);
@@ -238,7 +239,6 @@ export const view: ViewModule = {
       point = (p: V3, hold: number, then?: () => void): Move => ({
         to: aim(p),
         side: "R",
-        go: null,
         look: p,
         hold,
         then: () => {
@@ -247,7 +247,12 @@ export const view: ViewModule = {
           then?.();
         },
       }),
-      down: Move = { to: null, side: "R" };
+      down: Move = { to: null, side: "R" },
+      /** whatever he was at by the board, he's back on his spot for what comes next, at an old man's pace */
+      back = () => {
+        man.reach(null, "L");
+        man.go(null, 0.6);
+      };
     let clock = 0;
 
     /** a sheet of paper between two frames, both given as middle, up and out */
@@ -419,24 +424,35 @@ export const view: ViewModule = {
           first = [...kept.values()].find((k) => k.land && k.i !== last);
         clock = t;
         // while it's compared he shines along what's open already
-        if (heard && state !== heard && last.step === "comparing" && first) man.do([point(spot(1), 1.2), down]);
+        if (heard && state !== heard && last.step === "comparing" && first) {
+          back();
+          man.do([point(spot(1), 1.2), down]);
+        }
         if (heard && state !== heard && last.step === "done" && kept.get(last.id)?.land) {
           const p = spot(kept.get(last.id)!.at);
+          back();
           if (last.kind === "clear") {
-            man.do([point(p, 1.3, () => man.nod()), down]);
+            // a hand up to the street: this one is in order
+            man.do([point(p, 0.5, () => man.nod()), down, { to: V.add(chest, [-0.3, 0.24, 0.14]), side: "L", look: [-3, 51.9, 1.6], hold: 1.1 }, { to: null, side: "L" }]);
             c.sound.play("arrive");
           } else if (last.kind === "repeat") {
             // this one, and the one it repeats
-            man.do([point(p, 0.7), point(spot(0), 1.5, () => man.nod()), down]);
+            man.do([
+              point(p, 0.7),
+              point(spot(0), 0.1, () => (beam.till = clock + 2.4)),
+              { to: V.add(aim(spot(0)), [-0.3, 0, 0.12]), side: "L", look: spot(0), hold: 1.2, then: () => man.nod() },
+              { to: null, side: "L" },
+              down,
+            ]);
             c.sound.play("known");
           } else if (last.kind === "thin") {
             man.do([point(p, 0.9), down, { to: chin, side: "L", look: p, hold: 1.6 }, { to: null, side: "L" }]);
             c.sound.play("known");
           } else if (last.kind === "unclear") {
             man.do([
-              { to: [p[0] - 0.03, p[1] - 0.22, p[2] - 0.2], side: "L", go: near, look: p, hold: 0.4 },
+              { to: [p[0] - 0.03, p[1] - 0.22, p[2] - 0.2], side: "L", go: by(p), look: p, hold: 0.4 },
               { to: chin, side: "L", look: p, hold: 2.2 },
-              { to: null, side: "L", go: null },
+              { to: null, side: "L", go: null, pace: 0.6 },
             ]);
           }
           else c.sound.play("known");

@@ -167,8 +167,10 @@ export const view: ViewModule = {
       road = at(8.5, 2.6, 1.3),
       palm = at(3.46, 0.36, 1.52),
       inThere = at(3.7, 0.16, 1.34),
-      /** the lever, a hand's width under the knob */
-      rod = (): V3 => V.mix(at(lu, ld, lz), knob(), 0.72);
+      /** the second hand goes on top of the first: further down the lever is below his reach */
+      over = (): V3 => V.add(knob(), stage.dir(0.045, 0, 0.055)),
+      /** his shirt pocket */
+      pocket = at(3.19, 0.17, 1.4);
     let men: Man[] = [];
     const front = (): V3 => {
       const m = men[men.length - 1];
@@ -178,15 +180,20 @@ export const view: ViewModule = {
     guard.reach(knob, "L");
     guard.habits([
       () => [
-        { to: () => V.add(guard.mouth(), [0.05, 0.06, 0.17]), side: "R", look: road, hold: 1.6 },
+        // low, with the lit side of the sleeve up: a forearm raised to the brow is baked nearly black
+        { to: pocket, side: "R", look: road, hold: 0.3 },
+        { to: V.add(pocket, stage.dir(0.02, 0.05, -0.02)), side: "R", look: road, hold: 0.05, pace: 1.6 },
+        { to: pocket, side: "R", look: road, hold: 1.1, pace: 1.6 },
         { to: null, side: "R" },
       ],
       () => [
-        { to: () => V.add(guard.mouth(), [0.02, 0.02, -0.05]), side: "R", look: at(6, 1, 3.6), hold: 1.8 },
+        { to: palm, side: "R", look: at(6, 1, 3.6), hold: 0.2 },
+        { to: V.add(palm, stage.dir(0.12, 0.02, 0.02)), side: "R", look: at(6, 1, 3.6), hold: 0.1 },
+        { to: palm, side: "R", look: road, hold: 0.7 },
         { to: null, side: "R" },
       ],
       () => [
-        { to: rod, side: "R", look: knob, hold: 2.2 },
+        { to: over, side: "R", look: knob, hold: 2.2 },
         { to: null, side: "R" },
       ],
       () => [{ to: null, side: "R", look: at(7.45, 1.2, 0.3), hold: 1.8 }],

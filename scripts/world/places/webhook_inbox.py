@@ -74,15 +74,16 @@ def postman():
     fd = lambda P: 0.004 * np.sin(P[..., 0] * 46 + P[..., 2] * 20)
     S, W, T = "#c9b98c", "#d2641f", "#2c3444"
     s, v, g, k, h = Body(), Body(), Body(), Body(), Body()
-    s.cap((-0.15, 0, 1.36), (0.15, 0, 1.36), 0.066, 0.066, S, 0.05, fd)
+    s.cap((-0.11, 0, 1.35), (0.11, 0, 1.35), 0.056, 0.056, S, 0.05, fd)
     for x, el, wr in ((-1, (-0.245, -0.03, 1.11), (-0.30, 0.10, 0.92)), (1, (0.235, 0.06, 1.12), (0.115, 0.24, 1.17))):
         s.cap((x * 0.18, 0, 1.335), el, 0.057, 0.052, S, 0.03, fd).cap(el, np.array(el) + (np.array(wr) - el) * 0.62, 0.048, 0.040, S, 0.02, fd)
-        k.cap(np.array(el) + (np.array(wr) - el) * 0.5, wr, 0.034, 0.028, SK, 0.02).ell(wr, (0.034, 0.045, 0.034), SK, 0.02)
-    s.ell((0, 0, 1.10), (0.165, 0.115, 0.26), S, 0.05, fd).collar(0.004, 1.450, 0.0615, 0.08, S)
-    v.ell((0, 0, 1.18), (0.170, 0.116, 0.24), W, 0.05, fd).ell((0, 0.002, 0.98), (0.164, 0.120, 0.15), W, 0.05, fd).cap((-0.115, 0, 1.345), (0.115, 0, 1.345), 0.069, 0.069, W, 0.05)
-    g.ell((0, 0, 0.88), (0.165, 0.122, 0.13), T, 0.04, fd)
+        k.cap(np.array(el) + (np.array(wr) - el) * 0.5, wr, 0.026, 0.025, SK, 0.02).ell(wr, (0.034, 0.045, 0.034), SK, 0.02)
+    s.ell((0, 0, 1.10), (0.150, 0.100, 0.26), S, 0.05, fd).collar(0.004, 1.450, 0.0615, 0.08, S)
+    v.ell((0, 0, 1.12), (0.176, 0.126, 0.28), W, 0.05, fd).ell((0, 0.002, 0.98), (0.170, 0.126, 0.15), W, 0.05, fd).cap((-0.115, 0, 1.345), (0.115, 0, 1.345), 0.076, 0.076, W, 0.05).hem(0.81, 0.92, 0.008)
+    b = Body().drum((0, 0.001, 1.050), (0.189, 0.139), 0.022, S, 0.004, 0.008)
+    g.ell((0, 0, 0.88), (0.150, 0.110, 0.13), T, 0.04, fd)
     for x in (-1, 1):
-        g.cap((x * 0.085, 0, 0.86), (x * 0.095, 0.015, 0.48), 0.080, 0.064, T, 0.03, fd).cap(
+        g.cap((x * 0.085, 0, 0.86), (x * 0.095, 0.015, 0.48), 0.068, 0.064, T, 0.03, fd).cap(
             (x * 0.095, 0.015, 0.48), (x * 0.10, -0.01, 0.10), 0.062, 0.050, T, 0.03, fd
         )
         k.ell((x * 0.10, 0.05, 0.045), (0.046, 0.125, 0.040), "#1c1a19", 0.02)
@@ -90,7 +91,7 @@ def postman():
     face(h, 0.03, 1.60, brow="#241c18")
     h.drum((0, 0.012, 1.692), (0.092, 0.104), 0.030, "#d2641f", 0.004, 0.014).ell((0, 0.105, 1.668), (0.070, 0.055, 0.008), "#a84a14", 0.004)
     return join(
-        s.mesh(0.013, 1100), v.mesh(0.013, 1300), g.mesh(0.018, 800), k.mesh(0.0095, 1300), h.mesh(0.0082, 2100),
+        s.mesh(0.013, 1100), v.mesh(0.0125, 1300), b.mesh(0.009, 260), g.mesh(0.018, 800), k.mesh(0.0095, 1300), h.mesh(0.0082, 2100),
         rig=sdf.rig((0.18, 0, 1.34), (0.235, 0.06, 1.12), (0.115, 0.24, 1.17), (0.085, 0, 0.86), (0.095, 0.015, 0.48), (0.10, -0.01, 0.09), L=dict(elbow=(-0.245, -0.03, 1.11), hand=(-0.30, 0.10, 0.92))),
     )  # fmt: skip
 
@@ -249,9 +250,9 @@ def build(K):
         K.lbox(x, x + 0.03, F, F + 0.42, 0.53, 0.74, "black", "b", dens=0.7)
     K.lbox(tu + 0.52, tu + 1.46, F + 0.43, F + 0.445, 0.53, 0.65, "brass", "b", dens=0.7)
     K.META["tray"] = [K.pt(tu + 0.30, F + 0.17, 0.80), K.pt(tu + 1.70, F + 0.23, 0.80)]
-    # a brass crank at the end of the tray sends them again
-    K.lathe((tu + 2.16, F + 0.06, 0.98), [(0, -0.08), (0.07, -0.05), (0.07, 0.05), (0, 0.08)], "brass", 10)
-    K.META["crank"] = K.pt(tu + 2.16, F + 0.13, 0.98)
+    # a brass crank at the end of the tray sends them again, as high as the postman can turn it all the way round
+    K.lathe((tu + 2.16, F + 0.06, 1.20), [(0, -0.08), (0.07, -0.05), (0.07, 0.05), (0, 0.08)], "brass", 10)
+    K.META["crank"] = K.pt(tu + 2.16, F + 0.13, 1.20)
 
     # ---- your app: a small house, end on to the street, with a service hatch
     h0, hW, hH, rd = 5.08, 3.22, 2.86, 1.62
@@ -349,11 +350,12 @@ def build(K):
     K.tf = o
     K.mesh(postman(), (4.92, 0.72, 0.1), 0.35, 1.0, gloss=0.6, name="postman")
     K.part("bundle", lambda k: [k.box(-0.11, 0.11, -0.012 + q * 0.016, 0.0 + q * 0.016, -0.03, 0.12 - q * 0.012, "cloth2", vc=True) for q in range(3)], (4.8, 0.95, 1.3))
-    # wires the letters travel on. The first one starts at a post of its own on the kerb, low enough to stay under the name
-    K.tube((0.02, 0.95, 0.08), (0.02, 0.95, 2.36), 0.024, "iron", 6, caps=True)
-    K.lathe((0.02, 0.95, 2.36), [(0, -0.05), (0.045, -0.02), (0.045, 0.02), (0, 0.05)], "brass", 8)
+    # wires the letters travel on. The first one starts at a post of its own on the kerb, low enough to stay under the name,
+    # also for somebody who walks past close by
+    K.tube((0.02, 0.95, 0.08), (0.02, 0.95, 2.24), 0.024, "iron", 6, caps=True)
+    K.lathe((0.02, 0.95, 2.24), [(0, -0.05), (0.045, -0.02), (0.045, 0.02), (0, 0.05)], "brass", 8)
     K.META.update(
-        line=[K.pt(0.02, 0.95, 2.12), K.pt(B(1.33), F + 0.34, 2.50)],
+        line=[K.pt(0.02, 0.95, 2.00), K.pt(B(1.33), F + 0.28, 2.30)],
         across=[K.pt(B(BW) + 0.02, F + 0.25, 2.30), K.pt(hat[0] + 0.40, d0 + 0.22, 1.92)],
     )
     parts("webhook-inbox", dict(
