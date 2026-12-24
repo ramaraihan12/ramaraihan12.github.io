@@ -109,7 +109,8 @@ html:not([data-world="on"]) .when-live {
 }
 .paint-btn {
   background: var(--accent);
-  color: var(--ground);
+  /* A shade further off than the wall's own paint, for the light and the dark that lie over it. */
+  color: color-mix(in oklab, var(--ground) 75%, var(--away, var(--ground)));
 }
 .line-btn {
   box-shadow: inset 0 0 0 2px currentColor;

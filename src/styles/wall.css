@@ -40,14 +40,18 @@ main {
     linear-gradient(var(--towards), rgb(255 205 130 / 0.2), rgb(255 205 130 / 0.05) 22%, transparent 45%),
     linear-gradient(var(--towards), transparent 40%, rgb(10 10 24 / 0.26)),
     linear-gradient(rgb(10 10 24 / 0.3), transparent 7rem),
-    linear-gradient(0deg, rgb(8 10 16 / 0.5), transparent calc(var(--bar) + 5rem));
+    linear-gradient(0deg, rgb(8 10 16 / 0.5), rgb(8 10 16 / 0.06) calc(var(--bar) + 1.75rem), transparent calc(var(--bar) + 5rem));
 }
 /* The mains are off: no lamps, only what's left of the evening. */
 [data-dark] .wall::after {
   background:
     linear-gradient(rgb(6 8 12 / var(--shade, 0)) 0 0),
-    linear-gradient(rgb(10 12 28 / 0.34) 0 0),
-    linear-gradient(0deg, rgb(8 10 16 / 0.5), transparent calc(var(--bar) + 5rem));
+    linear-gradient(rgb(10 12 28 / 0.18) 0 0),
+    linear-gradient(0deg, rgb(8 10 16 / 0.5), rgb(8 10 16 / 0.06) calc(var(--bar) + 1.75rem), transparent calc(var(--bar) + 5rem));
+}
+/* Orange has the least to give away in the dark. */
+[data-dark] #issue-triage-action {
+  color: #000;
 }
 .leg {
   --towards: to right;
@@ -223,7 +227,7 @@ main {
     background: linear-gradient(rgb(255 205 130 / 0.1), transparent 6rem);
   }
   [data-dark] .wall::after {
-    background: rgb(10 12 28 / 0.34);
+    background: rgb(10 12 28 / 0.18);
   }
   .leg .wall > .wall-end {
     --seen: 1;
@@ -295,11 +299,5 @@ main {
     content: "";
     display: block;
     height: 22svh;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wall {
-    transition: none;
   }
 }

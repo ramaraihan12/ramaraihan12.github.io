@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the baked files describe themselves in JSON, and GL is called in long rows */
 import type { World, WorldOptions } from "@/lib/world-api";
 import { Cards } from "./cards";
-import { Batch, Board, boxGeo, breathe, geo, Gfx, pace, Ropes, Sprites, tubeGeo, type Frame, type Level, type Mesh } from "./gfx";
+import { Batch, Board, boxGeo, breathe, geo, Gfx, grab, pace, Ropes, Sprites, tubeGeo, type Frame, type Level, type Mesh } from "./gfx";
 import { clamp, ease, mix, V, type V3 } from "./math";
 import { END, plot, PLOT, poles, PROJECTS, STOPS } from "./layout";
 import { paintSign, signFont } from "./sign";
@@ -12,7 +12,7 @@ import { Sound } from "./sound";
 import { views } from "./views";
 import type { Ctx, Hit, PlaceView, Shot, Stop, ViewModule } from "./view";
 
-type WorldEvent = "progress" | "ready" | "stage" | "pick" | "quality" | "lost";
+type WorldEvent = "ready" | "pick" | "quality" | "lost" | "back";
 type Chunk = {
   name: string;
   y: [number, number];
@@ -161,7 +161,7 @@ export function createWorld(o: WorldOptions): World {
         geo(url(name, "geo")),
         G.image(url(name, "light", low)),
         G.image(url(name, "albedo", low)),
-        name === "gate" || name === "edges" || name.startsWith("fill") ? null : G.image(url(name, "road")),
+        name === "gate" || name === "edges" ? null : G.image(url(name, "road")),
       ]);
     if (gone()) return null;
     const m = r.meta,
@@ -211,7 +211,7 @@ export function createWorld(o: WorldOptions): World {
       b.paint(paintSign(s, w / h, Math.min(small ? 768 : 1280, Math.round(w * 420))));
       c.boards.push(b);
     }
-    if (at >= 0 && views[name] && !c.mod) {
+    if (at >= 0) {
       c.mod = await views[name]();
       await breathe();
       if (gone()) return null;
@@ -299,8 +299,7 @@ export function createWorld(o: WorldOptions): World {
     chunks = chunks.filter((x) => x !== c);
     if (c.plot >= 0) cards?.put(c.plot, true, true);
   }
-  const nameOf = (i: number) => (views[PLOTS[i]] ? PLOTS[i] : `fill-${i}`),
-    loading = new Set<number>(),
+  const loading = new Set<number>(),
     missed = new Map<number, number>();
   async function boot() {
     const my = ++gen;
@@ -314,14 +313,8 @@ export function createWorld(o: WorldOptions): World {
     built = false;
     // someone who comes in further up the street starts there
     if (target >= 1) pos = shownStop = Math.round(target);
-    let n = 0;
     // On a phone the first picture is the gate and the cards: the places come with the first touch.
-    const first = pos ? ahead().slice(0, 2) : small ? [] : [0, 1],
-      TOTAL = 10 + first.length,
-      step = <T>(v: T) => {
-        if (my === gen) emit("progress", { value: Math.min(1, ++n / TOTAL) });
-        return v;
-      };
+    const first = pos ? ahead().slice(0, 2) : small ? [] : [0, 1];
     boxes = new Batch(G, boxGeo(), 700);
     tubes = new Batch(G, tubeGeo(), 260, 1);
     wires = new Ropes(G, 3600);
@@ -329,15 +322,15 @@ export function createWorld(o: WorldOptions): World {
     sprites = new Sprites(G, 190);
     const gl = G.gl,
       sfx = small ? "-s" : "",
-      img = (f: string) => G.image(o.assets + f).then(step);
+      img = (f: string) => G.image(o.assets + f);
     const font = document.fonts?.load(`900 40px ${signFont()}`).catch(() => {});
     const [, sky, glow, ground, rl, rj] = await Promise.all([
-      G.ready().then(step),
+      G.ready(),
       img(`sky${sfx}.webp`),
       img(`glow${sfx}.webp`),
       img(`ground${sfx}.webp`),
       img(`road.light${sfx}.webp`),
-      fetch(o.assets + "road.json").then((r) => r.json()),
+      grab(o.assets + "road.json").then((r) => r.json()),
       font,
     ]);
     if (dead || my !== gen) return;
@@ -350,12 +343,12 @@ export function createWorld(o: WorldOptions): World {
     });
     hang();
     await Promise.all([
-      chunk("gate").then(step),
-      chunk("edges").then(step),
-      farTown().then(step),
-      people(my).then(step),
-      street(my).then(step),
-      ...first.map((i) => chunk(nameOf(i), i, !small && !pos).then(step)),
+      chunk("gate"),
+      chunk("edges"),
+      farTown(),
+      people(my),
+      street(my),
+      ...first.map((i) => chunk(PLOTS[i], i, !small && !pos)),
     ]);
     if (dead || my !== gen) return;
     strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 0, was: false }));
@@ -368,7 +361,6 @@ export function createWorld(o: WorldOptions): World {
     const up = () => {
       if (strike > 1e8) strike = t + 0.55;
       emit("ready", {});
-      emit("stage", { loaded: first.map(nameOf) });
       rest(my);
     };
     // someone who starts in the middle of a wall gets the picture ready behind it
@@ -476,10 +468,9 @@ export function createWorld(o: WorldOptions): World {
       for (const i of want.slice(0, Math.max(0, Math.min(3 - busy, MOST - loading.size)))) {
         busy++;
         loading.add(i);
-        chunk(nameOf(i), i)
+        chunk(PLOTS[i], i)
           .then((c) => {
             if (!c) return;
-            emit("stage", { loaded: [c.name] });
             // it's up before the picture comes back into view
             if (o.portrait && !running) settle();
           })
@@ -509,7 +500,7 @@ export function createWorld(o: WorldOptions): World {
       const p = r.get(n, 3, true),
         b = r.get(n, 6, false),
         u = U[q];
-      const pad = (a: any, w: number, C: any) => {
+      const pad = (a: any, C: any) => {
         const d = new C((a.length / 3) * 4);
         for (let i = 0; i < a.length / 3; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] = a[i * 3 + j];
         return d;
@@ -518,10 +509,10 @@ export function createWorld(o: WorldOptions): World {
         n,
         i: u.i,
         vao: G.vao(() => {
-          G.at(0, 3, pad(u.p, 4, Uint16Array), true, 0, 8);
+          G.at(0, 3, pad(u.p, Uint16Array), true, 0, 8);
           G.at(1, 2, u.n);
-          G.at(2, 3, pad(u.k, 4, Uint8Array), true, 0, 4);
-          G.at(3, 3, pad(p, 4, Uint16Array), true, 1, 8);
+          G.at(2, 3, pad(u.k, Uint8Array), true, 0, 4);
+          G.at(3, 3, pad(p, Uint16Array), true, 1, 8);
           const d = new Uint8Array(n * 8);
           for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) d[i * 8 + j] = b[i * 6 + j];
           G.at(4, 4, d, true, 1, 8, 0);
@@ -744,7 +735,7 @@ export function createWorld(o: WorldOptions): World {
     return strokes.length ? sum / strokes.length : 0;
   }
   let nameLv = 0,
-    /** ?dbg only: look from anywhere */
+    /** for the tools only (see the end of this file): look from anywhere */
     eyeAt: Pose | null = null;
   function step(dt: number) {
     t += dt;
@@ -1372,7 +1363,7 @@ export function createWorld(o: WorldOptions): World {
       // a window being dragged is no time to make room for more
       rested = 0;
       size();
-      if (!running && !dead) {
+      if (!running && drawable()) {
         step(0);
         frame();
       }
@@ -1518,6 +1509,7 @@ export function createWorld(o: WorldOptions): World {
     most = 0;
     tog = -99;
     born = -1;
+    emit("back");
     run();
   });
   const run = () =>
@@ -1587,7 +1579,8 @@ export function createWorld(o: WorldOptions): World {
       }
     },
   };
-  if (/[?&]dbg/.test(location.search))
+  // For the tools in scripts/world: ?dbg, while developing or in a build made with NEXT_PUBLIC_DBG=1.
+  if ((process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DBG) && /[?&]dbg/.test(location.search))
     Object.assign(window, {
       world: Object.assign(api, {
         dbg: {

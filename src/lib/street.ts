@@ -310,8 +310,9 @@ export function startStreet() {
 
   y = eased = window.scrollY;
   measure();
-  const hash = decodeURIComponent(location.hash.slice(1));
-  if (hash) goTo(hash, "cut");
+  // Coming back to the page, or loading it again, the browser goes to where you were.
+  const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (location.hash && (!visit || visit.type === "navigate")) goTo(location.hash.slice(1), "cut");
 
   addEventListener("scroll", () => ((y = window.scrollY), wake()), on);
 
@@ -320,7 +321,7 @@ export function startStreet() {
   const again = () => {
     cancelAnimationFrame(queued);
     queued = requestAnimationFrame(() => {
-      const at = legs.find((l, i) => y < (legs[i + 1]?.from ?? Infinity));
+      const at = legs.find((_, i) => y < (legs[i + 1]?.from ?? Infinity));
       const into = at ? (y - at.here) / Math.max(1, at.leave - at.here) : 0;
       const [was, wide] = [portrait, vh];
       measure();
@@ -345,22 +346,48 @@ export function startStreet() {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
       const id = a?.getAttribute("href")?.slice(1);
-      if (!a || !id || !document.getElementById(id)) return;
+      const el = id && document.getElementById(id);
+      if (!a || !el || !legOf(el)) return;
       // The street directory is a dialog. Closing it first lets the focus go where the link goes.
       a.closest("dialog")?.close();
-      if (!goTo(id)) return;
       e.preventDefault();
+      // Before moving, so the browser remembers where you were and not where you're going.
       history.pushState(null, "", `#${id}`);
-      const el = document.getElementById(id)!;
+      goTo(id);
       const target = el.matches("[data-leg]") ? (el.querySelector<HTMLElement>("h1, h2") ?? el) : el;
       if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
       target.focus({ preventScroll: true });
     },
     { signal: stopping.signal },
   );
-  // Back, forward and an address typed by hand. The browser scrolls by itself between the two events,
-  // to where a section starts and its wall is still edge-on, so the last word has to be ours.
-  for (const type of ["popstate", "hashchange"]) addEventListener(type, () => goTo(location.hash.slice(1) || "top", "cut"), on);
+  // An address typed by hand. The browser scrolls by itself between the two events, to where a section
+  // starts and its wall is still edge-on, so the last word has to be ours. Back and forward come with the
+  // state their entry was made with, and the browser puts those where they were. When it has kept no
+  // position it goes to the section's start too.
+  const entry = history.state;
+  let typed = false;
+  let came = -1e9;
+  const land = () => goTo(location.hash.slice(1) || "top", "cut");
+  addEventListener(
+    "popstate",
+    (e) => {
+      typed = !e.state;
+      came = performance.now();
+      if (!typed) return;
+      land();
+      history.replaceState(entry, "");
+    },
+    on,
+  );
+  addEventListener("hashchange", () => typed && land(), on);
+  addEventListener(
+    "scroll",
+    () => {
+      const leg = performance.now() - came < 500 && legs.find((l) => l.id === location.hash.slice(1));
+      if (leg && Math.abs(window.scrollY - (portrait ? leg.here : leg.from)) < 1) land();
+    },
+    on,
+  );
 
   // Tabbing into a wall that has turned away brings it round.
   document.addEventListener(

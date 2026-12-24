@@ -32,6 +32,9 @@
   color: var(--ground);
   padding-bottom: 1.1rem;
 }
+.cut-band .stop-line {
+  color: color-mix(in oklab, var(--ground) 75%, var(--away));
+}
 
 /* The bad day: a band of the same paint a shade away, right across the wall. */
 .wall-in > .bad {
@@ -88,7 +91,7 @@
   padding: 0.45rem 0.8rem 0.25rem;
   border-radius: 3px;
   background: var(--ink);
-  color: var(--ground);
+  color: color-mix(in oklab, var(--ground) 75%, var(--away));
   font-size: 1.0625rem;
   font-weight: 800;
   line-height: 1.12;
@@ -112,7 +115,7 @@
   background: transparent;
   color: var(--ink);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent);
-  opacity: 0.72;
+  opacity: 0.8;
   cursor: default;
 }
 .bad-reads {

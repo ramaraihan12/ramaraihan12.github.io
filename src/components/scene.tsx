@@ -45,8 +45,13 @@ export function Scene({ children }: Props) {
 
     const lost = () => {
       if (gone) return;
+      world?.setAmbient({ sound: false });
       setLive({ world: null });
       setState("lost");
+    };
+    const steer = () => {
+      setLive({ world });
+      sync();
     };
 
     const start = async () => {
@@ -68,10 +73,11 @@ export function Scene({ children }: Props) {
         undo.push(
           world.on("ready", () => !gone && setState("on")),
           world.on("lost", lost),
+          // the graphics card can take its time to give the picture back: a phone that was put away, say
+          world.on("back", steer),
           world.on("pick", (e: { place: string }) => goToPlace(e.place === "gate" ? "top" : e.place)),
         );
-        setLive({ world });
-        sync();
+        steer();
         const sized = new ResizeObserver(() => world?.resize());
         sized.observe(el);
         undo.push(() => sized.disconnect());

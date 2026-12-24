@@ -23,7 +23,7 @@ export interface World {
   resize(): void;
   dispose(): void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each event has its own payload
-  on(type: "progress" | "ready" | "stage" | "pick" | "quality" | "lost", fn: (e: any) => void): () => void;
+  on(type: "ready" | "pick" | "quality" | "lost" | "back", fn: (e: any) => void): () => void;
 }
 
 export type CreateWorld = (o: WorldOptions) => World;

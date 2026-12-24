@@ -96,6 +96,8 @@ html:not(.js) .scene {
     inset: 0 0 auto;
     z-index: 1;
     height: calc(var(--band) + 100lvh);
+    /* Newer WebKit holds on to what it sees when the page changes. It would scroll along with a picture that moves on. */
+    overflow-anchor: none;
   }
   .js .scene {
     position: sticky;
