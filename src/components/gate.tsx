@@ -15,8 +15,9 @@ export function Gate() {
       <h1 id="gate-name" className="gate-name">
         {site.name}
       </h1>
-      <p className="gate-role" style={{ "--one": ems(gateCopy.role) } as CSSProperties}>
-        {gateCopy.role}
+      <p className="gate-role" style={{ "--one": ems(gateCopy.role[0]) } as CSSProperties}>
+        {gateCopy.role[0]} <br />
+        {gateCopy.role[1]}
       </p>
       <p className="gate-intro">{gateCopy.intro}</p>
       <p className="gate-status">{gateCopy.status}</p>

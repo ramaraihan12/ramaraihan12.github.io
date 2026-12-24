@@ -23,7 +23,7 @@
   .gate {
     --small: 4.3svh;
     --x: clamp(1.5rem, 2.6vw, 2.75rem);
-    --y: min(58svh, 100svh - var(--bar) - 19.5rem);
+    --y: min(58svh, 100svh - var(--bar) - 22.75rem);
   }
   .gate .wall {
     width: 100%;

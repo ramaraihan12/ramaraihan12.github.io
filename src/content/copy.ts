@@ -25,7 +25,8 @@ export const layoutCopy = {
 } as const;
 
 export const gateCopy = {
-  role: "Full-stack developer",
+  /** site.role, broken into lines. */
+  role: ["Full-stack developer", "building AI apps"],
   intro:
     "I'm a developer at an education centre in Salatiga, where I built a Next.js LMS and maintain a Laravel school system that together serve 1,000+ students.",
   status: workStatus,
@@ -132,7 +133,8 @@ export const playCopy = {
 } as const;
 
 export const contactCopy = {
-  lead: "With AI or without, email is the best way to reach me.",
+  sign: "Hiring?",
+  lead: "If my work fits what you're looking for, email me. It's the best way to reach me.",
   status: workStatus,
   copied: "Copied. Talk soon.",
   github: "GitHub",
