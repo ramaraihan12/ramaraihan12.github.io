@@ -13,7 +13,11 @@ import type { World } from "./world-api";
   fresh each time (reset() makes a new one), and calls act().
 */
 
+/** How long a sim that didn't load is left alone. The scene and the walk ask for it many times a second. */
+const RETRY = 30_000;
+
 const loading = new Map<PlaceId, Promise<Sim>>();
+const failed = new Set<PlaceId>();
 const running = new Map<PlaceId, Sim>();
 const awake = new Set<Sim>();
 let frame = 0;
@@ -42,21 +46,24 @@ export function setHere(place: PlaceId) {
   if (sim) wake(sim);
 }
 
-/** The place's sim, loaded and started on the first call. */
-export function loadSim(place: PlaceId): Promise<Sim> | undefined {
+/** The place's sim, loaded and started on the first call. `now` is for a press: it doesn't wait for RETRY. */
+export function loadSim(place: PlaceId, now = false): Promise<Sim> | undefined {
   const make = sims[place];
   if (!make) return undefined;
-  let job = loading.get(place);
-  if (!job) {
-    job = make().then((sim) => {
-      running.set(place, sim);
-      sim.subscribe(() => wake(sim));
-      wake(sim);
-      return sim;
-    });
-    job.catch(() => loading.delete(place));
-    loading.set(place, job);
-  }
+  const known = loading.get(place);
+  if (known && !(now && failed.has(place))) return known;
+  failed.delete(place);
+  const job = make().then((sim) => {
+    running.set(place, sim);
+    sim.subscribe(() => wake(sim));
+    wake(sim);
+    return sim;
+  });
+  loading.set(place, job);
+  job.catch(() => {
+    failed.add(place);
+    setTimeout(() => loading.get(place) === job && loading.delete(place), RETRY);
+  });
   return job;
 }
 

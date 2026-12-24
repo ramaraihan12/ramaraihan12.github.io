@@ -192,7 +192,6 @@ def build(K):
     )
     for i, (kind, sh, tr, veil, u, t) in enumerate(who):
         yaw = math.pi + t
-        du, dd = -math.sin(yaw), math.cos(yaw)
         P = lambda x, y, z: (u + x * math.cos(yaw) - y * math.sin(yaw), -0.30 + x * math.sin(yaw) + y * math.cos(yaw), FL + z)
         K.mesh(pupil(kind, sh, tr, veil), (u, -0.30, FL + 0.01), yaw, 0.94, name=f"pupil{i + 1}")
         # desk

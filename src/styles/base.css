@@ -69,9 +69,6 @@
   }
 }
 
-html:not(.js):has(.scene-still) .gate-name span {
-  transform: none !important;
-}
 html:not(.js) .needs-js,
 html:not(.js) .bar-here,
 html:not(.js) .kerb-at,

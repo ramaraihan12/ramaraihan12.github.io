@@ -18,56 +18,58 @@ const SETTLED = 900;
 export function BadDay({ place, first, note }: { place: PlaceId; first: Face; note: string }) {
   const [face, setFace] = useState(first);
   const [said, setSaid] = useState("");
-  const sim = useRef<Sim | null>(null);
+  const [sim, setSim] = useState<Sim | null>(null);
+  const [failed, setFailed] = useState(false);
   const touched = useRef(false);
+  const status = failed && !sim ? stopCopy.failed : face.status;
 
   useEffect(() => {
-    let stop: (() => void) | undefined;
-    let gone = false;
+    if (sim) return;
     const mine = indexOf(place);
-    const unwalk = onWalk(({ index }) => {
-      if (sim.current || Math.abs(index - mine) > 1) return;
-      loadSim(place)?.then((s) => {
-        if (gone || sim.current) return;
-        sim.current = s;
-        const read = () => setFace({ actions: s.actions(), readouts: s.readouts(), status: s.status() });
-        stop = s.subscribe(read);
-        read();
-      }, () => {});
+    return onWalk(({ index }) => {
+      if (Math.abs(index - mine) <= 1) loadSim(place)?.then(setSim, () => {});
     });
-    return () => {
-      gone = true;
-      sim.current = null;
-      unwalk();
-      stop?.();
-    };
-  }, [place]);
+  }, [place, sim]);
+
+  useEffect(() => {
+    if (!sim) return;
+    const read = () => setFace({ actions: sim.actions(), readouts: sim.readouts(), status: sim.status() });
+    read();
+    return sim.subscribe(read);
+  }, [sim]);
 
   // Read out only once it has settled, and only to someone who pressed something here.
   useEffect(() => {
     if (!touched.current) return;
-    const timer = setTimeout(() => setSaid(face.status), SETTLED);
+    const timer = setTimeout(() => setSaid(status), SETTLED);
     return () => clearTimeout(timer);
-  }, [face.status]);
+  }, [status]);
 
   async function act(id: string) {
     touched.current = true;
-    const s = sim.current ?? (await loadSim(place));
-    s?.act(id);
+    if (sim) return sim.act(id);
+    // Emptied, so a second failure is read out too.
+    setSaid("");
+    setFailed(false);
+    const s = await loadSim(place, true)?.catch(() => setFailed(true));
+    if (!s) return;
+    setSim(s);
+    s.act(id);
   }
 
   return (
     <div className="bad" role="group" aria-label={`${stopCopy.sim}: ${place}`}>
       <p className="bad-status" aria-hidden="true">
-        {face.status}
+        {status}
       </p>
       <p className="sr-only" role="status">
         {said}
       </p>
       <div className="bad-acts" data-n={face.actions.length}>
-        {face.actions.map((a) => (
+        {face.actions.map((a, i) => (
           <button
-            key={a.id}
+            // By place, not by id: a switch gets another id when it's pressed, and a new button would lose the focus.
+            key={i}
             type="button"
             className="act"
             data-kind={a.kind}

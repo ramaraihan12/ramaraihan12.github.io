@@ -146,7 +146,7 @@ export const create = (seed = 1) =>
           s.app.up
             ? { id: "down", label: "Take your app down", kind: "break" }
             : { id: "up", label: "Bring your app back", kind: "fix" },
-          { id: "replay", label: "Replay the dead callbacks", kind: "fix", disabled: !by(s, "dead").length },
+          { id: "replay", label: "Replay the dead callbacks", kind: "fix", disabled: !s.app.up || !by(s, "dead").length },
           { id: "send", label: "Send a payment callback", kind: "do", disabled: full },
           { id: "bad", label: "Send one with a bad signature", kind: "do", disabled: full },
         ];

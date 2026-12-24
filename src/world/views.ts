@@ -1,6 +1,6 @@
 import type { PlaceId } from "@/places/types";
 import type { ViewModule } from "./view";
-/** Every place with its own scene. A plot without one shows a house. */
+/** The scene of every place on the street. */
 export const views: Record<PlaceId, () => Promise<ViewModule>> = {
   ronda: () => import("@/places/ronda/view").then((m) => m.view),
   "warung-pos": () => import("@/places/warung-pos/view").then((m) => m.view),

@@ -33,7 +33,8 @@ export default function NotFound() {
             {C.home}
           </a>
         </p>
-        <h2>{C.list}</h2>
+        {/* Where the skip link in layout.tsx goes, as on the home page. */}
+        <h2 id="work">{C.list}</h2>
         <ul>
           {projectStops.map(({ name }) => (
             <li key={name}>

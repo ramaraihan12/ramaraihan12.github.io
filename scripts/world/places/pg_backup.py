@@ -3,7 +3,6 @@ and padlocked, and go into the safe. A = the depot's tubes, B = the two battery 
 
 import math
 import houses as H, lib, signs
-from kit import R
 from sdf import Body, SK, face, join, rig
 
 lib.MAT.update(

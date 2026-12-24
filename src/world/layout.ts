@@ -1,30 +1,12 @@
+import { house, stops } from "@/places/paint";
 import type { PlaceId } from "@/places/types";
-/** Mirrors build/layout.py: change both. */
-export const PROJECTS: PlaceId[] = [
-  "warung-pos",
-  "antre",
-  "shop-support-bot",
-  "docs-rag-assistant",
-  "webhook-inbox",
-  "llm-gateway",
-  "evalgate",
-  "invoice-flow",
-  "pg-backup",
-  "text-to-sql-chat",
-  "tiny-triage",
-  "issue-triage-action",
-  "research-agent",
-  "local-ai-coding-setup",
-  "pandas-drills",
-  "project-clipper",
-  "ralaex",
-  "chaBubbleTwitch",
-];
-export const STOPS: PlaceId[] = ["gate", ...PROJECTS, "ronda"];
+/** scripts/world/layout.py says the same to the bakes: change both. */
+export const STOPS: PlaceId[] = [...stops];
+export const PROJECTS: PlaceId[] = stops.slice(1, -1);
 export const PLOT = 8.4,
   Y0 = 3.4,
   END = Y0 + PLOT * 9.5;
-export const plot = (i: number) => ({ side: i % 2 ? 1 : -1, y: Y0 + PLOT * Math.floor(i / 2) + (i % 2 ? PLOT / 2 : 0) });
+export const plot = (i: number) => ({ side: house[PROJECTS[i]] === "right" ? 1 : -1, y: Y0 + PLOT * Math.floor(i / 2) + (i % 2 ? PLOT / 2 : 0) });
 export function poles() {
   const out: { x: number; y: number; lamp: boolean }[] = [
     { x: 3.62, y: -8.2, lamp: false },

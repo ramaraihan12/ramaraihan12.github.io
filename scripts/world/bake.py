@@ -2,7 +2,7 @@
 
     python scripts/world/bake.py warung-pos [--fast] [--albedo] [--preview=x,y,z,tx,ty,tz,lens]
 
-Targets: a place, gate, edges, actors, fill (every plot without a place of its own), fill:3, road.
+Targets: a place, gate, edges, actors, road.
 A place only needs its own module: the neighbours are stand-in boxes, so nobody waits for anybody.
 --fast is noisy and quick, --albedo redoes the paint only, --preview renders a picture into the temp folder instead.
 
@@ -24,7 +24,7 @@ sys.path[:0] = [HERE, HERE + "/places"]
 import kit, layout, signs
 
 signs.make()
-import lib, houses, shell, sdf, bike
+import shell, sdf, bike
 from lib import *
 
 FAST = "--fast" in sys.argv
@@ -85,38 +85,6 @@ def limbs(p):
     return of(2), 0.3 * of(3, 6) + of(4, 5, 7, 8), np.abs(p["tri"][2] - sdf.hexc(sdf.SK)).sum(1) < 0.02
 
 
-def fill(K, i):
-    kit.seed(100 + i)
-    s, y = layout.plot(i)
-    K.side(s, y, 4.7 + R.uniform(0, 0.25))
-    w = R.uniform(5.7, 6.6)
-    pl = R.choice(["dww", "wdl", "ldw", "wdw", "sdw", "wds", "lwd"])
-    two = 2.5 if i in (5, 10, 13) else None
-    houses.house(
-        K,
-        w,
-        R.uniform(2.85, 3.3),
-        houses.WALLS[(i * 3 + 1) % 8],
-        pl,
-        R.uniform(1.2, 1.6),
-        lit=[(1, 1, 1), (1, 1, 0.15), (0.15, 1, 1), (1, 0.1, 1)][i % 4],
-        canopy=1.05 if i % 3 == 1 and not two else None,
-        two=two,
-        plinth=["keram", "keramR", None][i % 3],
-        u0=0.15,
-    )
-    houses.yard(K, w + 0.6, 8.3, ["laundry", "toren", "banana", "tree"][i % 4])
-    if i % 4 == 1:
-        o = K.tf
-        K.tf = lambda x, y, z: o(w + 1.2 + x, 0.45 + y, z + 0.1)
-        houses.moto(K, ["g3", "black", "g1"][i % 3])
-        K.tf = o
-    K.world()
-
-
-R = kit.R
-
-
 def make(name):
     K = kit.Kit()
     if name == "gate":
@@ -128,11 +96,6 @@ def make(name):
         shell.edges(K)
         shell.poles(K)
         return K, (RY0, RY1), 1024, 840, (None,)
-    if name.startswith("fill:"):
-        i = int(name[5:])
-        fill(K, i)
-        y = layout.plot(i)[1]
-        return K, (y, y + layout.W), 512, 768, (i,)
     if name == "ronda":
         kit.seed(200 + layout.RONDA)
         y = layout.plot(layout.RONDA)[1]
@@ -203,7 +166,6 @@ def run(name):
     sc, bg = reset(SPP)
     K, (ya, yb), LR, AR, own = make(name)
     log(name, "patches", len(K.P), "organic", len(K.VC))
-    fn = name.replace(":", "-")
     LM = newimg("L", LR, LR)
     d, V, U, Lc, F, M, E, SM, SG = soup(K, LR)
     names = sorted({m for m, _ in M})
@@ -248,14 +210,7 @@ def run(name):
         if l and ya - 26 < y < yb + 26:
             LG["grid"].append(lightobj(dict(kind="SPOT", p=(x + (1.42 if x < 0 else -1.42), y, 5.8), w=230, r=0.1)))
     if name == "edges":  # the pavement belongs to nobody, so it takes the street light of every house and the name's
-        for q in (
-            ["gate"]
-            + [
-                layout.STOPS[i] if os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else f"fill:{i}"
-                for i in range(18)
-            ]
-            + ["ronda"]
-        ):
+        for q in ["gate", *layout.STOPS, "ronda"]:
             k2 = make(q)[0]
             LG["grid"] += [lightobj(l) for l in k2.LIGHTS if l["ch"] == "grid"]
             if q == "gate":
@@ -289,7 +244,7 @@ def run(name):
             o.rotation_euler = (Vector(v[3:6]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler()
             sc.collection.objects.link(o)
             sc.camera = o
-            sc.render.filepath = f"{RAW}/prev-{fn}-{q}.png"
+            sc.render.filepath = f"{RAW}/prev-{name}-{q}.png"
             bpy.ops.render.render(write_still=True)
         return log("preview done")
     if "--albedo" not in sys.argv:
@@ -319,8 +274,8 @@ def run(name):
             if "tri" in p and len(p["tri"][0]) > 300:
                 q = slice(p["at"], p["at"] + len(p["tri"][0]))
                 vl[q] = settle(np.asarray(p["tri"][1])[:, :3], vl[q], *limbs(p))
-        np.savez_compressed(f"{RAW}/{fn}.npz", *[r.astype("f2") for r in res])
-        lsc = grey(res + [None] * (4 - len(res)), f"{OUT}/{fn}.light", 66)
+        np.savez_compressed(f"{RAW}/{name}.npz", *[r.astype("f2") for r in res])
+        lsc = grey(res + [None] * (4 - len(res)), f"{OUT}/{name}.light", 66)
         vs = [max(1e-3, float(np.percentile(vl[:, k], 99.5))) if len(ov) else 1.0 for k in range(4)]
         meta = dict(name=name, y=[ya, yb], ls=lsc, vs=[round(v, 4) for v in vs], tubes=K.TUBES, signs=[s for s in SG if s], anchors=K.META)
         own_l = [c for c in ("A", "B") if LG[c]]
@@ -337,7 +292,7 @@ def run(name):
             road.hide_render = True
             rr = bakeroad(r2, None, 128, 360, own_l, "o", only)
             meta["road"] = [a, b]
-            meta["rs"] = grey(rr + [None] * (2 - len(rr)), f"{OUT}/{fn}.road", 72)
+            meta["rs"] = grey(rr + [None] * (2 - len(rr)), f"{OUT}/{name}.road", 72)
             r2.hide_render = True
             road.hide_render = False
     if len(V):
@@ -351,8 +306,8 @@ def run(name):
         bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=4, use_clear=True)
         A = np.clip(px(AM)[..., :3], 0, 1) ** (1 / 2.2)
         im = Image.fromarray((A * 255 + 0.5).astype("u1"))
-        im.resize((AR, AR), Image.LANCZOS).save(f"{OUT}/{fn}.albedo.webp", quality=66, method=6)
-        im.resize((AR * 2 // 3, AR * 2 // 3), Image.LANCZOS).save(f"{OUT}/{fn}.albedo-s.webp", quality=62, method=6)
+        im.resize((AR, AR), Image.LANCZOS).save(f"{OUT}/{name}.albedo.webp", quality=66, method=6)
+        im.resize((AR * 2 // 3, AR * 2 // 3), Image.LANCZOS).save(f"{OUT}/{name}.albedo-s.webp", quality=62, method=6)
     if "--albedo" in sys.argv:
         return log("albedo only")
     rest, vl, parts = parts_out(K, (ov, of, oc, oe), vl)
@@ -360,16 +315,16 @@ def run(name):
     meta.update(gm)
     meta["parts"], s2 = parts(np.array(vs))
     st += s2
-    n = write(f"{OUT}/{fn}.geo", meta, st)
+    n = write(f"{OUT}/{name}.geo", meta, st)
     log(
         name,
         "geo",
         n // 1024,
         "KB",
         *[
-            f'{e} {os.path.getsize(f"{OUT}/{fn}.{e}.webp")//1024}'
+            f'{e} {os.path.getsize(f"{OUT}/{name}.{e}.webp")//1024}'
             for e in ("light", "albedo", "light-s", "albedo-s")
-            if os.path.exists(f"{OUT}/{fn}.{e}.webp")
+            if os.path.exists(f"{OUT}/{name}.{e}.webp")
         ],
     )
 
@@ -381,14 +336,7 @@ def roadall():
     V = []
     F = []
     b = 0
-    for n in (
-        ["gate"]
-        + [
-            "fill:%d" % i if not os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py') else layout.STOPS[i]
-            for i in range(18)
-        ]
-        + ["ronda"]
-    ):
+    for n in ["gate", *layout.STOPS, "ronda"]:
         K, *_ = make(n)
         for P in (K.P, K.VC):
             for p in P:
@@ -514,7 +462,5 @@ def shade(K, org, sc, bg):
 
 if __name__ == "__main__":
     todo = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if todo == ["fill"]:
-        todo = ["fill:%d" % i for i in range(18) if not os.path.exists(f'{HERE}/places/{layout.STOPS[i].replace("-","_")}.py')]
     for t in todo:
         {"road": roadall, "actors": actors}.get(t, lambda t=t: run(t))()

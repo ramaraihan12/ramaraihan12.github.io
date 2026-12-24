@@ -1,13 +1,12 @@
 """The hillside: unit houses and trees baked once, then a list of where they stand. python far.py"""
 
-import os, sys, math, random, json, numpy as np
+import os, sys, math, random, numpy as np
 
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE)
 sys.path.insert(0, HERE)
-import lib
 from layout import ground
 from lib import *
 
@@ -83,7 +82,6 @@ def bake(V, F, porch):
 def tree(k):
     V = []
     F = []
-    T = []
     if k < 2:
         n = 8
         rs = (

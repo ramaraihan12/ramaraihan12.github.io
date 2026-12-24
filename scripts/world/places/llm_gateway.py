@@ -5,7 +5,6 @@ which she lights when they go out. The board's own lamps go dark with the street
 import math
 import numpy as np
 import houses as H, sdf, signs, lib
-from kit import R
 
 COL = ["#ffc21f", "#22b8a4", "#f0553a", "#a884e6"]  # line 1 to 4, tried in this order
 CU = [4.95, 4.29, 3.63, 2.97]  # the four columns on the board
@@ -252,7 +251,7 @@ def build(K):
     K.lbox(2.44, 5.48, f, f + 0.42, 0.88, 0.94, "woodL", "b")
     K.lbox(2.50, 5.42, f, f + 0.36, 0.17, 0.88, "woodD", "bu", dens=0.6)
     # ---- the cache: pigeonholes, one per remembered answer
-    cu, cw, cz = 1.47, 0.205, 1.14
+    cu = 1.47
     K.lbox(cu, cu + 0.90, f - 0.32, f - 0.28, 1.06, 2.46, "woodD", "b")
     for i in range(5):
         K.lbox(cu - 0.02 + i * 0.22, cu + 0.02 + i * 0.22, f - 0.28, f, 1.06, 2.46, "woodL", "b", vc=True)

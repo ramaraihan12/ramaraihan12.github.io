@@ -5,7 +5,6 @@ A = the bulbs along the gable and the room (street power), B = the lamp the keep
 import math
 import numpy as np
 import houses as H, sdf, signs, lib
-from kit import R
 
 lib.MAT.update(
     ttMint=("#8fd2c0", "#74b9a6", 1.8, 0.3, 0.35, 0.3, 0.2),

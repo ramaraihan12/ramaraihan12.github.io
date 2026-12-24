@@ -52,8 +52,5 @@ export const projectStops: Stop[] = stops.slice(1, -1).map((name) => {
 
 if (projectStops.length !== all.length) throw new Error("A project is missing from the street");
 
-const byName = new Map(projectStops.map((s) => [s.name, s]));
-export const lineOf = (name: string) => byName.get(name)?.line ?? "";
-
 /** The three groups on the painted list by the gate. */
 export const groups = { ai: aiProjects, web: webProjects, other: otherProjects };

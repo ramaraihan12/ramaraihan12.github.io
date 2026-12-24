@@ -4,7 +4,6 @@ A = the lamps in the lane, at the post and on the sign (street power), B = the r
 import math
 from PIL import Image, ImageDraw
 import antre, houses as H, lib, sdf, signs
-from kit import R
 from paths import WORK
 
 lib.MAT.update(

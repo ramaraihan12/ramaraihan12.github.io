@@ -1,6 +1,6 @@
 """tileable asphalt: r grain, g puddles, b patches."""
 
-import numpy as np, os
+import numpy as np
 from PIL import Image
 from paths import OUT
 

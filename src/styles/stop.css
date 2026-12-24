@@ -26,8 +26,6 @@
   z-index: -1;
   inset: 0;
   background: var(--accent);
-  mask: url(/paint/edge.svg) 0 100% / 75rem 12px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 11px) no-repeat;
-  /* The edge is drawn with its rough side up, so the whole patch is turned over. */
   mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 4px) no-repeat;
 }
 .cut-band .stop-head {
@@ -141,7 +139,6 @@
   margin-top: 0.8rem;
   font-size: 0.875rem;
 }
-html:not(.js) .bad-acts,
 html:not(.js) .bad {
   display: none;
 }

@@ -49,6 +49,8 @@ export const create = (seed = 1) =>
     }
 
     const newPrompt = () => `Summarise ticket ${200 + k.id()}`;
+    /** Cutting the line sends a question of yours, and it only gets to show the fallback if your key has one left for it. */
+    const canCut = (s: State) => s.keys[0].left > s.requests.filter((r) => r.key === "your app" && r.status === "arriving").length;
     const yourLast = (s: State) => s.cache.filter((c) => c.key === "your app").at(-1);
 
     function answer(s: State, r: Request, provider: Provider | null) {
@@ -158,7 +160,7 @@ export const create = (seed = 1) =>
         const busy = bursting || s.requests.length > 6;
         return [
           s.lines[0].up
-            ? { id: "cut", label: "Cut the first line", kind: "break" }
+            ? { id: "cut", label: "Cut the first line", kind: "break", disabled: !canCut(s) }
             : { id: "mend", label: "Reconnect the first line", kind: "fix" },
           { id: "burst", label: `Send ${BURST} at once from one key`, kind: "do", disabled: busy },
           { id: "ask", label: "Send a new question", kind: "do", disabled: busy },

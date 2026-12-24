@@ -57,32 +57,13 @@ export const paint: Record<PlaceId, Paint> = {
 };
 
 /**
- * Which side of the street each house stands on, as you walk up from the gate. The directory draws
- * the street from this, and the page's wall goes on the other side of the picture (see wallSide).
- * The scene may change any of these; the page follows.
+ * Which side of the street each house stands on, as you walk up from the gate: they take turns, starting
+ * on the left, and the watch post is at the head of the street, on the right. The scene and the directory
+ * both follow this, and the page's wall goes on the other side of the picture (see wallSide).
  */
-export const house: Record<PlaceId, "left" | "right"> = {
-  gate: "left",
-  "warung-pos": "left",
-  antre: "right",
-  "shop-support-bot": "left",
-  "docs-rag-assistant": "right",
-  "webhook-inbox": "left",
-  "llm-gateway": "right",
-  evalgate: "left",
-  "invoice-flow": "right",
-  "pg-backup": "left",
-  "text-to-sql-chat": "right",
-  "tiny-triage": "left",
-  "issue-triage-action": "right",
-  "research-agent": "left",
-  "local-ai-coding-setup": "right",
-  "pandas-drills": "left",
-  "project-clipper": "right",
-  ralaex: "left",
-  chaBubbleTwitch: "right",
-  ronda: "right",
-};
+export const house = Object.fromEntries(
+  stops.map((place, i) => [place, place === "ronda" || (i > 0 && i % 2 === 0) ? "right" : "left"]),
+) as Record<PlaceId, "left" | "right">;
 
 /**
  * The edge of the screen the page's painted wall stands on, on wide screens: across from the house,

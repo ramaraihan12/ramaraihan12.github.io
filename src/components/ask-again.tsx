@@ -1,7 +1,7 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { answerCopy, askCopy } from "@/content/copy";
+import { askCopy } from "@/content/copy";
 import { getLive } from "@/lib/live";
 import { onWalk } from "@/lib/street";
 import { stops } from "@/places/paint";
@@ -27,7 +27,7 @@ const loadOnce = () => (data ??= load().catch((e) => ((data = null), Promise.rej
 
 type Answer = { text: string; total: number; hits: { source: string; text: string; score: number }[] };
 
-export function AskAgain({ questions }: { questions: { id: string; text: string }[] }) {
+export function AskAgain({ questions, houses }: { questions: { id: string; text: string }[]; houses: string }) {
   const [picked, setPicked] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
@@ -38,6 +38,7 @@ export function AskAgain({ questions }: { questions: { id: string; text: string 
     setPicked(id);
     if (!id) {
       setAnswer(null);
+      setState("idle");
       getLive().world?.ask(null);
       return;
     }
@@ -51,7 +52,7 @@ export function AskAgain({ questions }: { questions: { id: string; text: string 
       setState("idle");
       getLive().world?.ask(q.scores);
     } catch {
-      setState("failed");
+      if (latest.current === id) setState("failed");
     }
   }
 
@@ -62,7 +63,7 @@ export function AskAgain({ questions }: { questions: { id: string; text: string 
   return (
     <div className="asking">
       <p id="ask-label">
-        {askCopy.label} <span className="when-live">{askCopy.houses}</span>
+        {askCopy.label} <span className="when-live">{houses}</span>
       </p>
       <div className="ask-list needs-js" role="group" aria-labelledby="ask-label" onPointerEnter={warm} onFocus={warm}>
         {questions.map((q) => (
@@ -102,7 +103,7 @@ export function AskAgain({ questions }: { questions: { id: string; text: string 
                   <span className="source-head">
                     <strong>{h.source}</strong>
                     <span>
-                      <span className="sr-only">{answerCopy.scoreLabel} </span>
+                      <span className="sr-only">{askCopy.scoreLabel} </span>
                       {h.score.toFixed(3)}
                     </span>
                   </span>

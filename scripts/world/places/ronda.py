@@ -231,7 +231,6 @@ def satay(K, x, y):
 def steps(K):
     """concrete steps through the gap in the wall and up the hill, with a lamp at every turn"""
     path = [(1.55, Y + 13.4), (2.3, Y + 19), (5.4, Y + 25), (6.2, Y + 32), (11.0, Y + 39), (12.4, Y + 47)]
-    n = 0
     at = lambda q: tuple(path[int(q)][k] + (path[min(len(path) - 1, int(q) + 1)][k] - path[int(q)][k]) * (q % 1) for k in (0, 1))
     N = 64
     for i in range(N):

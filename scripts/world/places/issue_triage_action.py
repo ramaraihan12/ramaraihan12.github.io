@@ -2,7 +2,7 @@
 the letter box, get read on the stand and go up on the board. A = the string of bulbs, B = the torch of the man who looks after it."""
 
 import math, numpy as np
-import houses as H, lib, signs
+import lib, signs
 from kit import R
 from sdf import Body, SK, face, hexc, join, rig
 

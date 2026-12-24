@@ -2,7 +2,7 @@
 View: 0 deg is down the street (bearing 215). Merbabu stands at bearing 205, 15 km off, 9.4 deg high. The sun has just set at bearing 246.
 """
 
-import asyncio, base64, io, sys, numpy as np
+import asyncio, base64, io, sys
 from PIL import Image
 from paths import OUT, WORK
 

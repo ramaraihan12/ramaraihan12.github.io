@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
-import { aboutCopy, answerCopy, contactCopy, howCopy, playCopy, toolsCopy } from "@/content/copy";
+import { aboutCopy, askCopy, contactCopy, playCopy, toolsCopy } from "@/content/copy";
 import closer from "@/content/closer.json";
+import { answerCopy, housesLine, howCopy } from "@/content/notes-copy";
 import retrieval from "@/content/retrieval.json";
 import { site } from "@/content/site";
 import { stack } from "@/content/stack";
@@ -69,7 +70,7 @@ export function Ronda() {
                 <span className="source-head">
                   {link ? <a href={link}>{source}</a> : <strong>{source}</strong>}
                   <span>
-                    <span className="sr-only">{answerCopy.scoreLabel} </span>
+                    <span className="sr-only">{askCopy.scoreLabel} </span>
                     {score.toFixed(3)}
                   </span>
                 </span>
@@ -116,7 +117,7 @@ export function Ask() {
     <Wall id="ask" place="ronda" label="ask-title" wide className="ask">
       <div className="band">
         <Sign id="ask-title" words lines={["Ask me", "something else"]} className="sign-small" />
-        <AskAgain questions={closer.questions.map(({ id, text }) => ({ id, text }))} />
+        <AskAgain questions={closer.questions.map(({ id, text }) => ({ id, text }))} houses={housesLine} />
       </div>
       <div className="band play" id="play">
         <h2 className="big">{playCopy.title}</h2>

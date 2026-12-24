@@ -3,9 +3,9 @@ It stands on the right side of the road, so build() turns the frame round: v run
 A = the bulbs under the eave (street power), B = the store room. Crates, fruit, papers and the shutter are the view's."""
 
 import math
-import houses as H, lib, signs
+import houses as H, lib
 from kit import R
-from places.shop_support_bot import folk, sack, turned
+from places.shop_support_bot import folk
 from places.webhook_inbox import parts, tex
 
 lib.MAT.update(

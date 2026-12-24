@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { barCopy, gateCopy, stopCopy, upstreamCopy, workCopy } from "@/content/copy";
+import { barCopy, gateCopy, upstreamCopy, workCopy } from "@/content/copy";
 import { site } from "@/content/site";
 import { groups } from "@/content/street";
 import { paint, stops } from "@/places/paint";
@@ -69,6 +69,7 @@ export function Work() {
       <Names list={groups.web} />
       <h3 className="mid">{workCopy.otherTitle}</h3>
       <Names list={groups.other} />
+      <p>{workCopy.private}</p>
       <p className="work-upstream">
         {upstreamCopy.text}{" "}
         {upstreamCopy.links.map(({ label, href }, i) => (
@@ -81,7 +82,7 @@ export function Work() {
         ))}
       </p>
       <p className="work-walk needs-js">{workCopy.walk}</p>
-      <p className="no-js">{stopCopy.noScript.replace("this wall", "each wall")}</p>
+      <p className="no-js">{workCopy.noScript}</p>
     </Wall>
   );
 }

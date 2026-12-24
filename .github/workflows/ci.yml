@@ -16,4 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx tsx src/places/sims.check.ts
+      - run: npx tsx src/places/warung-pos/sim.check.ts
+      - run: npx tsx src/components/closer/rounds.check.ts
       - run: npm run build

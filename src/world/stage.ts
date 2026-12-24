@@ -1,11 +1,6 @@
 import { Batch, boxGeo, Reader } from "./gfx";
 import { clamp, V, type V3 } from "./math";
 import type { Ctx, Painter } from "./view";
-/**
- * Things that move indoors. The world lights its loose boxes by the four lamps nearest the camera, which out on the road are
- * street lamps. A stage draws its own boxes and people right after them, with the room's own lamps. In the view:
- *   stage.begin() first in step(), then put things; draw: (d) => stage.draw(d); dispose() with the rest.
- */
 /** seven strokes: top, right top, right bottom, foot, left bottom, left top, middle */
 const SEG: Record<string, string> = {
   "0": "abcdef",
@@ -21,6 +16,11 @@ const SEG: Record<string, string> = {
   A: "abcefg",
   "-": "g",
 };
+/**
+ * Things that move indoors. The world lights loose boxes by the four lamps nearest the camera, and those are seldom the room's.
+ * A stage draws its own boxes and people, with the room's own lamps. In the view: stage.begin() first in step(), then put
+ * things; draw: (d) => stage.draw(d); dispose() with the rest.
+ */
 export class Stage {
   boxes: Batch;
   extra: ((mirror: boolean) => void)[] = [];

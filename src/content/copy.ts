@@ -4,7 +4,6 @@
  * tools" stays right when a project is added.
  */
 import { aiProjects, otherProjects, webProjects } from "./projects";
-import retrieval from "./retrieval.json";
 import { site } from "./site";
 
 const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
@@ -15,7 +14,6 @@ export function countWord(n: number, capitalize = false): string {
   return capitalize ? word.charAt(0).toUpperCase() + word.slice(1) : word;
 }
 
-const topK = retrieval.top.length;
 const projects = aiProjects.length + webProjects.length + otherProjects.length;
 
 /** Said at the gate and again in the contact section. */
@@ -56,8 +54,6 @@ export const barCopy = {
   linkedin: "LinkedIn",
   sound: "Sound",
   power: "Main switch",
-  on: "on",
-  off: "off",
 } as const;
 
 export const emailLinkCopy = {
@@ -71,6 +67,7 @@ export const workCopy = {
   webTitle: "Web apps, and the plumbing under them",
   webLead: "No model in these. Each one is built for a bad day, like the internet dropping at the till or a payment callback landing mid-deploy.",
   otherTitle: "Other things I've built",
+  noScript: "The simulation on each wall needs JavaScript.",
   walk: "Every project has a place on this street. Stop at one and watch it work. Most have a bad day you can cause.",
   private: "My code from work is in private repos, so it isn't listed here.",
 } as const;
@@ -89,7 +86,7 @@ export const stopCopy = {
   sim: "A small simulation",
   /** Under the buttons. */
   simNote: "This is a small simulation. The links below go to the real project.",
-  noScript: "The simulation on this wall needs JavaScript.",
+  failed: "Didn't load. Press again to retry.",
   flow: "How a request moves through it",
   stack: "Built with",
   demo: "Try it",
@@ -105,41 +102,20 @@ export const aboutCopy = {
   photoAlt: "Rama Raihan in a black tuxedo and bow tie",
 } as const;
 
-export const answerCopy = {
-  title: "Who is Rama Raihan?",
-  citeLabel: (n: number) => `source ${n}`,
-  sourcesLabel: "Sources",
-  scoreLabel: "similarity",
-  note: `I wrote this answer by hand, from the ${countWord(topK)} notes of mine that a model picked as closest to the question. The scores are real.`,
-} as const;
-
-/** How a question finds its notes. */
-export const howCopy = {
-  title: "How a question finds its notes",
-  tokens: `First the tokenizer of ${retrieval.model} cuts the question into ${countWord(retrieval.tokens.length)} tokens. Neither of my names is in its vocabulary, so each one comes out in two pieces.`,
-  tokensLabel: "Tokens and their ids",
-  embed: `Then the model, running on my laptop through Ollama, turns those tokens into ${retrieval.dims.toLocaleString("en-US")} numbers. Here are the first ${retrieval.queryHead.length}.`,
-  embedLabel: `The first ${retrieval.queryHead.length} numbers`,
-  retrieve: `Those numbers get compared with ${retrieval.points.length} short notes I wrote about myself and my work. The ${countWord(topK)} closest come back, and those are the sources above.`,
-  allNotes: `All ${retrieval.points.length} notes`,
-} as const;
-
 export const toolsCopy = {
   title: "What I work with",
   lead: "At work I build on the web stack. My recent projects add the AI tools.",
 } as const;
 
 export const askCopy = {
-  title: "Ask me something else",
   label: "Pick a question and see which of my notes come closest to it.",
-  /** Shown while the 3D street is running. */
-  houses: `There are ${retrieval.points.length} houses on the hill, one for each note. The closer the note, the brighter its house.`,
   select: "A question about me",
   choose: "Pick a question",
   loading: "Searching the notes…",
   failed: "The notes didn't load. Email works too.",
   /** Reads before the list: "top 3 of 51, by cosine similarity". */
   head: (k: number, total: number) => `Top ${k} of ${total}, by cosine similarity`,
+  scoreLabel: "similarity",
   announce: (q: string, k: number) => `${q} The ${k} closest notes are listed below.`,
 } as const;
 
@@ -156,7 +132,6 @@ export const playCopy = {
 } as const;
 
 export const contactCopy = {
-  title: "Have a project in mind?",
   lead: "With AI or without, email is the best way to reach me.",
   status: workStatus,
   copied: "Copied. Talk soon.",

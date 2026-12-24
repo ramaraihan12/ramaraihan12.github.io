@@ -4,7 +4,7 @@ A = the tubes and the lit sign (street power), B = the battery lamp over the cha
 The people in the waiting room move, so they are not baked: crowd() packs them into the anchors and
 src/places/antre/crowd.ts stands them up. The two at the counters stay put and are baked like everything else."""
 
-import base64, gzip, json, math, os, struct
+import base64, gzip, json, math, struct
 import numpy as np
 from PIL import Image, ImageDraw
 import houses as H, lib, sdf, signs

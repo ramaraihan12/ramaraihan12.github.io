@@ -38,8 +38,7 @@ export const viewport: Viewport = {
 };
 
 /*
-  Runs before first paint. "data-lit" says there's a picture with the lit name in it, so the h1 can
-  come down from the sky (gate.css). "js" switches the walls to their pinned layout and shows the controls. If
+  Runs before first paint. "js" switches the walls to their pinned layout and shows the controls. If
   the scripts never arrive (one fails to load, or none has shown a sign of life six seconds after the
   page finished), it comes off again, and the page is a plain document top to bottom.
 */
@@ -49,9 +48,6 @@ const firstScript = `(() => {
   const plain = () => root.dataset.walking === undefined && root.classList.remove("js");
   addEventListener("error", (e) => {
     if (e.target instanceof HTMLScriptElement && e.target.src.includes("/_next/")) plain();
-  }, true);
-  addEventListener("load", (e) => {
-    if (e.target instanceof HTMLImageElement && e.target.className === "scene-still") root.dataset.lit = "";
   }, true);
   addEventListener("load", () => setTimeout(plain, 6000));
 })();`;

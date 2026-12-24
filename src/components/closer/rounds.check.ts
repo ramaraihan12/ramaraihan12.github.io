@@ -90,7 +90,6 @@ for (const run of runs) {
     assert.ok(isRight(pair, pair.answer) && !isRight(pair, pair.answer === 0 ? 1 : 0));
     assert.ok(Math.abs(pair.gap - Math.abs(pair.scores[0] - pair.scores[1])) < 1e-12);
     assert.ok(pair.gap >= GAP_FLOOR, `gap ${pair.gap} under the floor in round ${r}`);
-    assert.ok(pair.heat >= 0 && pair.heat <= 1);
   });
 }
 
@@ -230,7 +229,7 @@ const odd: [string, CloserData, readonly NoteRef[]][] = [
   ["2 questions, 2 notes", ...tiny(2, 2)],
   ["1 question, 3 notes", ...tiny(1, 3)],
   ["3 questions, 51 notes", ...tiny(3, 51)],
-  ["half the scores missing", ...tiny(2, 8, (q, i) => (i % 2 ? NaN : 0.3 + i / 100))],
+  ["half the scores missing", ...tiny(2, 8, (_, i) => (i % 2 ? NaN : 0.3 + i / 100))],
   ["every score the same", ...tiny(2, 6, () => 0.4)],
   ["one question all ties", ...tiny(2, 6, (q, i) => (q === 0 ? 0.4 : 0.3 + i / 50))],
   ["no questions", ...tiny(0, 6)],
@@ -259,7 +258,7 @@ for (const pair of sample) {
   if (pair.fresh) console.log(`\n  "${pair.question.text}"`);
   const card = (side: 0 | 1) => `${pair.answer === side ? "✓" : " "} ${name(pair.notes[side])} ${pair.scores[side].toFixed(3)}`;
   const trap = pair.trap ? `  ⚑ ${pair.trap.words.join(", ")}` : "";
-  console.log(`  ${String(pair.round).padStart(2)}  ${card(0)}   ${card(1)}   gap ${pair.gap.toFixed(3)} heat ${pair.heat.toFixed(2)}${trap}`);
+  console.log(`  ${String(pair.round).padStart(2)}  ${card(0)}   ${card(1)}   gap ${pair.gap.toFixed(3)}${trap}`);
 }
 
 // A rough feel for difficulty: a player who only matches keywords, and who guesses on a tie.

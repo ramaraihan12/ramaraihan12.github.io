@@ -1,6 +1,5 @@
 export type StackGroup = {
   name: string;
-  /** Written like a tool name an agent would call. */
   key: string;
   items: string[];
   note: string;

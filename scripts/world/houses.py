@@ -96,7 +96,6 @@ def laundry(K, u0, u1, d, z, drop=0.14):
         w = R.uniform(0.34, 0.62)
         h = R.uniform(0.5, 0.85)
         m = R.choice(["cloth1", "cloth2", "cloth3", "cloth4", "img:handuk", "img:sarung", "cloth2"])
-        t0 = (u - u0) / (u1 - u0)
         g = []
         shirt = not m.startswith("img") and R.random() < 0.7
         for i in range(9):

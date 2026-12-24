@@ -32,8 +32,6 @@ export type Pair = {
   answer: Side;
   /** |scores[0] - scores[1]| */
   gap: number;
-  /** 0..1, where 1 is the closest call. */
-  heat: number;
   /**
    * The lower-scoring side shares these meaningful words with the question, and the higher
    * shares none. They're matched by stem and spelled as in the question, so the note may have
@@ -103,9 +101,6 @@ export function bandFor(round: number): Band {
 
 /** How often a trap is dealt on purpose once they start, when the band has one. */
 const TRAP_RATE = 1 / 3;
-
-/** The gap at which heat reaches 0. Anything wider is an easy call. */
-const HEAT_SPAN = 0.2;
 
 /**
  * From this round on, the higher note should be one of the question's real matches: no further
@@ -467,7 +462,6 @@ export function createRun(data: CloserData, points: readonly NoteRef[], seed: nu
         scores: [0, 0],
         answer: 0,
         gap: 0,
-        heat: 1,
         trap: null,
       };
     }
@@ -502,7 +496,6 @@ export function createRun(data: CloserData, points: readonly NoteRef[], seed: nu
       scores: [scores[notes[0]], scores[notes[1]]],
       answer,
       gap: option.gap,
-      heat: 1 - clamp01((option.gap - GAP_FLOOR) / HEAT_SPAN),
       trap: option.lure ? { side: (1 - answer) as Side, words: option.lure } : null,
     };
   }

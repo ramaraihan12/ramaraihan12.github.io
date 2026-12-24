@@ -9,7 +9,6 @@ STREET = dict(side=None)
 
 def build(K):
     u0, W, D = 1.1, 5.2, 1.25
-    g = lambda *a: K.lbox(*a[:6], a[6], *a[7:])
     U = lambda u: u0 + u
     # shell
     K.lbox(U(0), U(W), -2.5, -2.4, 0, 3.42, "plank", "bu", dens=0.7)

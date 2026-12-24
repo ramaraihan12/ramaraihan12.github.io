@@ -88,7 +88,7 @@ class Kit:
 
     def lbox(s, u0, u1, d0, d1, z0, z1, mat, skip="", **k):
         """box in facade space. d is the first world axis, so map (d,u,z); skip letters: f front, b back, l r t u(nder)"""
-        old, of = s.tf, s.flip
+        old = s.tf
         s.tf = lambda x, y, z: old(y, x, z)
         s.box(d0, d1, u0, u1, z0, z1, mat, skip="".join({"f": "e", "b": "w", "l": "s", "r": "n", "t": "t", "u": "b"}[c] for c in skip), **k)
         s.tf = old

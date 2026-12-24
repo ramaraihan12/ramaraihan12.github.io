@@ -14,7 +14,6 @@ function quoted(words: readonly string[]) {
 export const strings = {
   how: "Which note is closer?",
   notesLabel: "The two notes",
-  scoreLabel: "similarity",
   hidden: "?.???",
   closer: "Closer",
   yours: "Your pick",

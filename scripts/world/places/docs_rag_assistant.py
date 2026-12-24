@@ -2,9 +2,7 @@
 A = the shop's bulbs, B = the green lamp over the copy stand, on its own battery, which lights what gets cited."""
 
 import math
-from PIL import Image, ImageDraw
-import antre, houses as H, lib, sdf, signs
-from kit import R
+import antre, houses as H, lib, signs
 from paths import WORK
 
 lib.MAT.update(

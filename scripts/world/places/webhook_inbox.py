@@ -1,11 +1,11 @@
 """webhook-inbox: a letter box the size of a house, and next door "your app", whose lights can go out.
 A = the box's own lamps (street power), B = the app's lights. The envelopes are loose parts: see parts() below."""
 
-import math, os, sys
+import math, sys
 import numpy as np
 import houses as H, sdf, signs
 from kit import Kit, R
-from sdf import Body, SK, join, hexc, face
+from sdf import Body, SK, join, face
 
 
 def parts(name, P):
@@ -104,7 +104,7 @@ def bicycle(K):
         g = [[(u + 0.345 * math.cos(a), w, 0.34 + 0.345 * math.sin(a)) for w in (-0.03, 0.03)] for a in [math.pi * i / 10 for i in range(11)]]
         K.patch(g, "black", vc=True)
         K.patch(g[::-1], "black", vc=True)
-    st, hd, bb = (-0.20, 0, 0.90), (0.36, 0, 0.94), (-0.06, 0, 0.32)
+    hd, bb = (0.36, 0, 0.94), (-0.06, 0, 0.32)
     t((-0.22, 0, 0.84), bb), t(hd, bb, 0.019), t((-0.20, 0, 0.78), (0.37, 0, 0.86), 0.019)
     t((-0.56, 0, 0.34), bb), t((-0.56, 0, 0.34), (-0.21, 0, 0.80)), t((0.56, 0, 0.34), (0.35, 0, 1.02), 0.019)
     t((0.35, 0, 1.02), (0.33, 0, 1.10), 0.014, "steel")

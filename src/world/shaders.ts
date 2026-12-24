@@ -9,7 +9,6 @@ float hash(float n){ return fract(sin(n*12.9898)*43758.5453); }
 vec2 skyUV(vec3 d){ float e=max(asin(clamp(d.z,-1.,1.)),0.)/1.11701; return vec2((atan(d.x,d.y)+.297)/1.95477*.5+.5,(-.65+sqrt(.4225+1.4*e))/.7); }
 vec3 dec(vec3 c){ c*=c; return c*mix(vec3(.62,.66,.78),vec3(1.05,.92,.82),smoothstep(.12,.55,c.r-c.b*.55)); }
 vec3 haze(vec3 d){ return dec(textureLod(tSky,skyUV(normalize(vec3(d.xy,.05))),5.).rgb)*.46+vec3(.030,.018,.010)*uGrid.z+uFlash*.10; }
-/* street power: goes out house by house, from the hill down to the gate */
 // the power: uGrid is since when, which way (1 on, -1 off), how amber the sky is, and where the visitor stood when it turned.
 // Out it goes from there up the street and over the hill, house by house. Back it comes the other way round (delayAt() in index.ts).
 float grid(float delay){ float a=smoothstep(delay,delay+.10,uGrid.x); return uGrid.y>0.?a*(1.-.6*step(delay+.17,uGrid.x)*step(uGrid.x,delay+.24)):1.-a; }

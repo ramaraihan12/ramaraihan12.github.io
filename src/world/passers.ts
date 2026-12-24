@@ -1,5 +1,5 @@
 /** The evening's traffic: a bebek now and then, and someone walking home under an umbrella. Nobody comes between a held
- * camera and what it looks at: see lane() in index.ts for where the bike may ride. */
+ * camera and what it looks at: index.ts picks the lane the bike rides in. */
 import type { Mesh, Sprites } from "./gfx";
 import { clamp, mix, V, type V3 } from "./math";
 import { euler, mul3, Part, Person, turn3 } from "./rig";
@@ -43,11 +43,6 @@ export class Passers {
   }
   get bikeNear() {
     return this.bikeY > -40 && this.bikeY < 92;
-  }
-  reset() {
-    this.bikeY = 56;
-    this.walkY = 15;
-    this.away = 0;
   }
   /** lane: the x the bike should be in; hold: it slows to a crawl until it's there; walk: is the walker wanted;
    *  sees: is something about as big as a person, standing there, in the picture */

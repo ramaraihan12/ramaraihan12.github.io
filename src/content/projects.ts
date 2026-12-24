@@ -20,8 +20,7 @@ export type Project = {
   demoLabel?: string;
   /**
    * One short line for someone about to try the demo: the shared login, a sample to use, or what's
-   * off in it. Short phones cut the summary off, so anything they need to see goes here, not there.
-   * The logins are public on purpose.
+   * off in it. It's painted right under the link. The logins are public on purpose.
    */
   demoNote?: string;
 };

@@ -7,6 +7,8 @@
   rule is broken. warung-pos isn't in here.
 */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { plot, PLOT, PROJECTS, Y0 } from "../world/layout";
 import * as antre from "./antre/sim";
 import * as bubble from "./chaBubbleTwitch/sim";
 import * as docs from "./docs-rag-assistant/sim";
@@ -230,6 +232,7 @@ const checks: Record<string, () => void> = {
     settle(sim);
     const dead = sim.state.callbacks.filter((c) => c.status === "dead");
     assert.ok(dead.length > 0, "eight failed tries end in the dead letters");
+    assert.ok(!can(sim, "replay"), "nothing to replay into while the app is down");
     const waits = dead[0].attempts.slice(1).map((a, i) => a.at - dead[0].attempts[i].at);
     waits.forEach((w, i) => assert.ok(i === 0 || w > waits[i - 1], `the waits should grow: ${waits}`));
     press(sim, "up");
@@ -276,6 +279,19 @@ const checks: Record<string, () => void> = {
     press(sim, "burst");
     settle(sim);
     assert.ok(sim.state.totals.limited > 0);
+
+    // However soon after a rush, a cut line shows the fallback.
+    for (let wait = 0; wait < 4; wait += 0.05) {
+      const rush = gateway.create();
+      settle(rush);
+      press(rush, "burst");
+      run(rush, wait);
+      if (!can(rush, "cut")) continue;
+      press(rush, "cut");
+      const asked = rush.state.requests.at(-1)!;
+      settle(rush);
+      assert.equal(asked.attempts.at(-1)?.provider, "gemini", `cut ${wait.toFixed(2)} s after a rush: ${asked.status}`);
+    }
   },
 
   evalgate() {
@@ -490,6 +506,13 @@ const creates: Record<string, () => Sim> = {
   "shop-support-bot": support.create, "text-to-sql-chat": sql.create, "tiny-triage": tiny.create, "webhook-inbox": inbox.create,
 };
 assert.deepEqual(Object.keys(creates).sort(), Object.keys(checks).sort());
+
+// The bakes have their own copy of the street, in Python.
+const py = readFileSync("scripts/world/layout.py", "utf8");
+assert.deepEqual([...py.split("]")[0].matchAll(/"([\w-]+)",/g)].map((m) => m[1]), PROJECTS, "layout.py has other places, or another order");
+assert.deepEqual([py.match(/^W = (.+)$/m)?.[1], py.match(/^Y0 = (.+)$/m)?.[1]].map(Number), [PLOT, Y0], "layout.py has other plots");
+assert.match(py, /return \(-1 if i % 2 == 0 else 1,/, "layout.py picks sides another way");
+PROJECTS.forEach((name, i) => assert.equal(plot(i).side, i % 2 ? 1 : -1, `layout.py has ${name} across the street`));
 
 const began = performance.now();
 for (const [name, check] of Object.entries(checks)) {
