@@ -211,7 +211,7 @@ main {
   }
 }
 
-/* ---- phones and tall windows: the picture on top, the wall under it, then over it ---- */
+/* ---- phones and tall windows: a picture, its wall, the next picture, its wall ---- */
 @media (max-aspect-ratio: 1/1), (max-width: 40rem) {
   .wall {
     /* Always reaches the foot of the screen, whatever Safari's toolbar is doing. */
@@ -263,34 +263,38 @@ main {
     margin-left: 0.2em;
   }
 
-  main {
+  /* Room for the picture: .scene-track lies here, over the same dusk that .scene starts with. */
+  .leg:first-of-type,
+  .js .leg {
     padding-top: var(--band);
+    background: var(--dusk) 0 0 / 100% var(--band) no-repeat;
+  }
+  /* The list by the gate goes on where the gate's own words end, with no second picture of it. */
+  .js .work {
+    padding-top: 0;
+    background: none;
   }
   html:not(.js) .leg + .leg {
     margin-top: 1.5rem;
   }
   .js .leg {
-    z-index: calc(100 - var(--n));
     pointer-events: none;
   }
   .js .wall {
     pointer-events: auto;
     position: sticky;
+    z-index: 2;
     top: var(--band);
   }
-  /* Each leg starts under the foot of the one before, so its wall is already standing there when
-     that one lifts away. */
-  .js .leg + .leg {
-    margin-top: calc(-100lvh + var(--band));
+  /* More than a screen, so there's never a piece of two pictures in view: there is only one, and it needs time to move on. */
+  .js .leg + .leg:not(:last-child) .wall {
+    min-height: calc(100lvh + 10rem);
   }
-  .js .leg + .leg .run::after {
+  /* You stand still at a place for a moment before its wall goes up over the picture. */
+  .js .leg + .leg:not(.work, :last-child) .run::after {
     content: "";
     display: block;
-    height: calc(100lvh + 22svh);
-  }
-  /* Nothing comes after the last wall, so the scroll stops as soon as all of it is in view. */
-  .js .leg:last-child .run::after {
-    height: 100lvh;
+    height: 22svh;
   }
 }
 

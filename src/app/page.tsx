@@ -20,8 +20,8 @@ const lines = Object.fromEntries(projectStops.map((s) => [s.name, s.line]));
 export default function Home() {
   return (
     <>
-      <Scene>{stills && <GateStill />}</Scene>
       <main id="main">
+        <Scene>{stills && <GateStill />}</Scene>
         <Gate />
         <Work />
         {projectStops.map((project, i) => (

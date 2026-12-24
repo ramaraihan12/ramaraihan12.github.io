@@ -113,9 +113,11 @@ export function Scene({ children }: Props) {
   }, [state]);
 
   return (
-    <div className="scene" aria-hidden="true">
-      {children}
-      <canvas key={take} ref={canvas} className="scene-canvas" />
+    <div className="scene-track" aria-hidden="true">
+      <div className="scene">
+        {children}
+        <canvas key={take} ref={canvas} className="scene-canvas" />
+      </div>
     </div>
   );
 }

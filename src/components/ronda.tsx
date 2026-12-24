@@ -111,7 +111,7 @@ export function Ronda() {
 
 export function Ask() {
   return (
-    <Wall id="ask" place="ronda" turn={1} label="ask-title" wide className="ask">
+    <Wall id="ask" place="ronda" label="ask-title" wide className="ask">
       <div className="band">
         <Sign id="ask-title" words lines={["Ask me", "something else"]} className="sign-small" />
         <AskAgain questions={closer.questions.map(({ id, text }) => ({ id, text }))} />
@@ -141,7 +141,7 @@ export function Ask() {
 
 export function Contact() {
   return (
-    <Wall id="contact" place="ronda" turn={2} label="contact-title" className="contact">
+    <Wall id="contact" place="ronda" label="contact-title" className="contact">
       <Sign id="contact-title" words lines={["Have a project", "in mind?"]} />
       <p className="lede">{contactCopy.lead}</p>
       <EmailLink className="contact-email" copiedLabel={contactCopy.copied}>

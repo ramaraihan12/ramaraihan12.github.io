@@ -17,8 +17,12 @@ import { getLive } from "./live";
     gone ....... it's out of the way, and the next one's `from` begins or has begun
 
   On a wide screen the wall turns like the side of an alley: edge-on while you walk, facing you when
-  you stop. On a phone it slides up over the picture as you read, and as it leaves it uncovers the
-  next place with that place's wall already under it.
+  you stop.
+
+  On a phone the page is plain flow: a picture, its wall, the next picture, its wall. The wall slides up
+  over its own picture as you read, and the next picture comes up from below behind the wall's foot. All
+  of that is CSS, so up is down played backwards. There's one picture, in .scene-track. While no picture
+  is on screen this file moves it to the section you're heading for and cuts the camera to that place.
 */
 
 type Leg = {
@@ -33,8 +37,11 @@ type Leg = {
   here: number;
   leave: number;
   gone: number;
-  /** Phones: the scroll position at which the wall lets go and starts covering the picture. */
-  free: number;
+  /** Phones: the scroll positions between which its picture is in view, and a little more. */
+  first: number;
+  last: number;
+  /** Phones: how much of the sign is painted. It never goes back. */
+  paint: number;
   shown: string;
 };
 
@@ -42,6 +49,8 @@ export const PORTRAIT = "(max-aspect-ratio: 1/1), (max-width: 40rem)";
 export const REDUCED = "(prefers-reduced-motion: reduce)";
 
 let legs: Leg[] = [];
+/** The ones with a picture. On a phone the list by the gate has none. */
+let shots: Leg[] = [];
 let portrait = false;
 let reduced = false;
 let vh = 0;
@@ -54,6 +63,16 @@ let frame = 0;
 let last = 0;
 let pos = 0;
 let covered = false;
+/** Phones: where the picture has been put. */
+let put = "";
+/** Phones: which way you're going, and how far that got you. */
+let back = false;
+let turn = 0;
+/** Where the camera was last sent. */
+let shot = 0;
+
+/** Phones: how far out of sight the picture is when it stops, in pixels. */
+const SPARE = 60;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -94,27 +113,24 @@ function measure() {
     const wall = el.querySelector<HTMLElement>(".wall")!;
     const run = el.querySelector<HTMLElement>(".run")!;
     const start = top(el);
-    const base = { id: el.id, pos: Number(el.dataset.leg), el, wall, side: el.dataset.side === "right" ? (-1 as const) : (1 as const), open: el.id === "top", shown: "" };
+    const base = { id: el.id, pos: Number(el.dataset.leg), el, wall, side: el.dataset.side === "right" ? (-1 as const) : (1 as const), open: el.id === "top", shown: "", first: 0, last: 0, paint: legs[i]?.paint ?? 0 };
     if (portrait) {
-      const from = start - band;
-      const free = start + el.offsetHeight - wall.offsetHeight - band;
-      return { ...base, from, here: i ? Math.min(free, from + lvh) : 0, leave: 0, gone: 0, free };
+      // What a wide screen did to it.
+      wall.style.transform = wall.style.opacity = "";
+      el.removeAttribute("data-away");
+      const gone = start + el.offsetHeight;
+      return { ...base, from: start - svh, here: start, leave: gone - lvh, gone, first: start - lvh - SPARE, last: gone - wall.offsetHeight + SPARE };
     }
     // Tall walls: pinned at the top, then scrolled, then pinned again at the foot.
     run.style.setProperty("--run", `${run.offsetHeight}px`);
     const gone = start + el.offsetHeight - svh;
     const turn = svh * 0.55;
-    return { ...base, from: start, here: i ? start + turn : 0, leave: gone - turn, gone, free: 0 };
+    return { ...base, from: start, here: i ? start + turn : 0, leave: gone - turn, gone };
   });
   legs.forEach((leg, i) => {
-    const next = legs[i + 1];
-    if (!next) {
-      leg.leave = leg.gone = Infinity;
-    } else if (portrait) {
-      leg.leave = next.from;
-      leg.gone = next.here;
-    }
+    if (!legs[i + 1]) leg.leave = leg.gone = Infinity;
   });
+  shots = legs.filter((leg) => leg.el.id !== "work");
   wake();
 }
 
@@ -128,11 +144,49 @@ function placeAt(at: number) {
   return 0;
 }
 
-/** Turns or uncovers each wall that's near. e is 0 when it faces you and 1 when it's edge-on. */
+/** Phones: paints the sign as its wall comes up. */
+function letter(leg: Leg, at: number) {
+  leg.paint = reduced || at >= leg.here ? 1 : Math.max(leg.paint, clamp((2.4 * (at - leg.from)) / (leg.here - leg.from) - 1.3));
+  const key = leg.paint.toFixed(3);
+  if (key === leg.shown) return;
+  leg.shown = key;
+  leg.wall.style.setProperty("--paint", key);
+  leg.el.toggleAttribute("data-wet", leg.paint < 1);
+}
+
+/** Phones: keeps the picture in the section you see it in, and the camera at that section's place. */
+function follow() {
+  // A finger that trembles isn't turning round.
+  if (back ? y > turn + 40 : y < turn - 40) back = !back;
+  if (back ? y < turn : y > turn) turn = y;
+  // Out of sight it's already waiting in the section you're heading for.
+  const n = back ? shots.filter((l) => y > l.first).length - 1 : shots.filter((l) => y > l.last).length;
+  const i = clamp(n, 0, shots.length - 1);
+  const leg = shots[i];
+  if (!leg) return;
+  const box = `${leg.here}px ${(shots[i + 1]?.here ?? leg.here + leg.el.offsetHeight) - leg.here}px`;
+  const track = document.querySelector<HTMLElement>(".scene-track");
+  if (track && box !== put) {
+    put = box;
+    [track.style.top, track.style.height] = box.split(" ");
+    // The still is a picture of the gate.
+    track.toggleAttribute("data-past", i > 0);
+  }
+  // The camera is there from the first strip you see. A step short of a place, the sign next door is the one you'd read.
+  shot = leg.pos;
+  getLive().world?.setPath(shot);
+  // Nothing to draw while you read.
+  if (covered === (y > leg.first && y < leg.last)) {
+    covered = !covered;
+    document.documentElement.toggleAttribute("data-covered", covered);
+  }
+}
+
+/** Turns each wall that's near. e is 0 when it faces you and 1 when it's edge-on. */
 function pose(leg: Leg, at: number) {
   const out = at > leg.leave;
   const e = out ? clamp((at - leg.leave) / ((leg.gone - leg.leave) * 0.86)) : leg.here > leg.from ? 1 - clamp((at - leg.from) / (leg.here - leg.from)) : 0;
-  const paint = out ? 1 : portrait ? clamp(2.4 * (1 - e) - 1.3) : clamp(2.3 * (1 - e) - 1.25);
+  const paint = out ? 1 : clamp(2.3 * (1 - e) - 1.25);
   const key = `${out ? 1 : 0}${e.toFixed(4)}`;
   if (key === leg.shown) return;
   const was = leg.shown;
@@ -142,12 +196,6 @@ function pose(leg: Leg, at: number) {
   if (!was || away !== was.endsWith("1.0000")) leg.el.toggleAttribute("data-away", away);
   wall.style.setProperty("--paint", paint.toFixed(3));
   leg.el.toggleAttribute("data-wet", paint < 1);
-  if (portrait) {
-    if (reduced) wall.style.setProperty("--paint", "1");
-    if (wall.style.transform) wall.style.transform = "";
-    wall.style.opacity = "";
-    return;
-  }
   if (reduced) {
     wall.style.transform = away ? "translateX(-200vw)" : "";
     wall.style.opacity = String(1 - clamp(e * 1.6 - 0.3));
@@ -185,20 +233,18 @@ function step(now: number) {
   if (Math.abs(lead) < 0.5 || reduced) lead = 0;
 
   const at = eased - lead;
-  for (const leg of legs) if (leg.gone > at - vh * 3 && leg.from < at + vh * 3 || !leg.shown) pose(leg, at);
   const next = placeAt(at);
-  const world = getLive().world;
-  world?.setPath(reduced ? Math.round(next) : next);
-
   if (portrait) {
-    const hides = legs.some((l) => l.free + band < y && y < l.leave + (vh - band) * 0.7);
-    if (hides !== covered) {
-      covered = hides;
-      document.documentElement.toggleAttribute("data-covered", covered);
+    legs.forEach((leg) => letter(leg, at));
+    follow();
+  } else {
+    for (const leg of legs) if (leg.gone > at - vh * 3 && leg.from < at + vh * 3 || !leg.shown) pose(leg, at);
+    shot = reduced ? Math.round(next) : next;
+    getLive().world?.setPath(shot);
+    if (covered) {
+      covered = false;
+      document.documentElement.removeAttribute("data-covered");
     }
-  } else if (covered) {
-    covered = false;
-    document.documentElement.removeAttribute("data-covered");
   }
   if (next !== pos) {
     pos = next;
@@ -216,7 +262,7 @@ function wake() {
 
 /** Tells a scene that has just come up where we are. */
 export function sync() {
-  getLive().world?.setPath(reduced ? Math.round(pos) : pos);
+  getLive().world?.setPath(shot);
 }
 
 const legOf = (el: Element) => legs.find((l) => l.el === el || l.el.contains(el));
@@ -228,7 +274,7 @@ function scrollFor(el: Element, leg: Leg) {
   const room = vh * (portrait ? 0.06 : 0.07);
   if (portrait) {
     if (inWall < (vh - band) * 0.3) return leg.here + 4;
-    return Math.max(leg.here + 4, Math.min(leg.free + band + inWall - room, leg.leave));
+    return Math.max(leg.here + 4, Math.min(leg.last - SPARE + inWall - room, leg.leave));
   }
   return clamp(leg.here + inWall - room, leg.here, leg.leave);
 }
@@ -330,7 +376,7 @@ export function startStreet() {
     },
     on,
   );
-  const at = (leg: Leg) => eased < leg.here - 2 || eased > leg.leave + 2;
+  const at = (leg: Leg) => !portrait && (eased < leg.here - 2 || eased > leg.leave + 2);
   let n = 0;
   const anchor = (el: HTMLElement) => (el.id ||= `f${++n}`);
 

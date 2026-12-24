@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-expressions -- the baked files describe themselves in JSON, and GL is called in long rows */
+/* eslint-disable @typescript-eslint/no-explicit-any -- the baked files describe themselves in JSON, and GL is called in long rows */
 import type { World, WorldOptions } from "@/lib/world-api";
 import { Cards } from "./cards";
 import { Batch, Board, boxGeo, breathe, geo, Gfx, pace, Ropes, Sprites, tubeGeo, type Frame, type Level, type Mesh } from "./gfx";
@@ -73,7 +73,6 @@ export function createWorld(o: WorldOptions): World {
     last = 0,
     raf = 0,
     running = false,
-    visible = true,
     level = small ? 1 : 3,
     slow = 0,
     avg = 16,
@@ -358,12 +357,15 @@ export function createWorld(o: WorldOptions): World {
     turnUp(true);
     resize();
     start();
-    wait.push(() => {
+    const up = () => {
       if (strike > 1e8) strike = t + 0.55;
       emit("ready", {});
       emit("stage", { loaded: first.map(nameOf) });
       rest(my);
-    });
+    };
+    // someone who starts in the middle of a wall gets the picture ready behind it
+    if (running) wait.push(up);
+    else up();
   }
   /** the walker and the rider: in the first picture, so nobody pops up in the street */
   function people(my: number) {
@@ -464,7 +466,12 @@ export function createWorld(o: WorldOptions): World {
         busy++;
         loading.add(i);
         chunk(nameOf(i), i)
-          .then((c) => c && emit("stage", { loaded: [c.name] }))
+          .then((c) => {
+            if (!c) return;
+            emit("stage", { loaded: [c.name] });
+            // it's up before the picture comes back into view
+            if (o.portrait && !running) settle();
+          })
           // a file that didn't arrive is asked for again, a little later each time
           .catch(() => {
             missed.set(i, (missed.get(i) ?? 0) + 1);
@@ -730,7 +737,9 @@ export function createWorld(o: WorldOptions): World {
     eyeAt: Pose | null = null;
   function step(dt: number) {
     t += dt;
-    if (!o.reduced) {
+    // on a phone the page moves the camera, and cuts it only while the picture is out of sight (street.ts)
+    if (o.portrait) pos = shownStop = target;
+    else if (!o.reduced) {
       // far away it's a cut: a blink, and you're there. It keeps its eyes shut until the place is built, two seconds at most.
       if (Math.abs(target - pos) > 1.25) blink = 1;
       if (blink) {
@@ -752,8 +761,7 @@ export function createWorld(o: WorldOptions): World {
           speed = 0;
         }
       }
-    }
-    if (o.reduced) {
+    } else {
       const want = clamp(Math.round(target), 0, STOPS.length - 1);
       if (want !== shownStop) {
         fade -= dt * 6;
@@ -800,6 +808,11 @@ export function createWorld(o: WorldOptions): World {
     const y = camY(pos);
     turnUp();
     cards?.step(o.reduced ? 1 : dt);
+    // a phone stands right in front of the place, and its card is only good from down the street: dusk until the place is there
+    if (o.portrait) {
+      const i = Math.round(pos) - 1;
+      o.canvas.toggleAttribute("data-bare", i >= 0 && i < PROJECTS.length && !chunks.some((c) => c.plot === i && c.up));
+    }
     for (const c of chunks)
       if ((c.awake = !!c.up && c.y[1] > y - 8)) {
         crowd(c, dt);
@@ -1224,15 +1237,14 @@ export function createWorld(o: WorldOptions): World {
   const capped = () => limit < 40 && !!before && avg > 31 && avg < 36 && before.avg > 31 && before.avg < 36;
   const fixed = typeof location !== "undefined" && /[?&]q=\d/.test(location.search);
   if (fixed) level = +location.search.match(/[?&]q=(\d)/)![1];
+  /** not before everything in the first picture is there: boot() gives it its size last */
+  const drawable = () => !dead && road && far && G.lv && !G.gl.isContextLost();
   function start() {
     if (
       running ||
-      dead ||
-      !visible ||
       document.hidden ||
       "covered" in document.documentElement.dataset ||
-      !road ||
-      G.gl.isContextLost()
+      !drawable()
     )
       return;
     running = true;
@@ -1255,6 +1267,15 @@ export function createWorld(o: WorldOptions): World {
       k = at(L.px),
       c = at(LEVELS[small ? 1 : 3].px);
     G.size(w * k, h * k, L, w * Math.max(c, k), h * Math.max(c, k));
+  }
+  /** Nobody saw the last moments: whatever was coming or going has done so, and that's drawn at once. */
+  function settle() {
+    if (!drawable()) return;
+    pos = target;
+    turnUp(true);
+    cards?.step(1);
+    step(0);
+    frame();
   }
   function resize() {
     if (G?.gl && road) {
@@ -1356,7 +1377,6 @@ export function createWorld(o: WorldOptions): World {
       !open(e) ||
       Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 10 ||
       e.timeStamp - from.timeStamp > 600 ||
-      !visible ||
       e.clientY > o.canvas.getBoundingClientRect().bottom
     )
       return;
@@ -1384,17 +1404,13 @@ export function createWorld(o: WorldOptions): World {
     },
     { passive: true },
   );
-  const cover = new MutationObserver(() => ("covered" in document.documentElement.dataset ? stop() : start()));
+  const cover = new MutationObserver(() => {
+    if ("covered" in document.documentElement.dataset) return stop();
+    settle();
+    start();
+  });
   cover.observe(document.documentElement, { attributes: true, attributeFilter: ["data-covered"] });
   listen(document, "visibilitychange", () => (document.hidden ? stop() : start()));
-  const io =
-    typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver(([e]) => {
-          visible = e.isIntersecting;
-          visible ? start() : stop();
-        })
-      : null;
-  io?.observe(o.canvas);
   listen(o.canvas, "webglcontextlost", (e: Event) => {
     e.preventDefault();
     stop();
@@ -1421,7 +1437,9 @@ export function createWorld(o: WorldOptions): World {
   const api: World = {
     stops: STOPS,
     setPath(p) {
+      const cut = p !== target;
       target = clamp(p, 0, STOPS.length - 1);
+      if (cut && o.portrait) settle();
       if (!running && road && !dead) {
         /* asleep: jump, so waking up is not a flight */ pos = target;
       }
@@ -1463,7 +1481,6 @@ export function createWorld(o: WorldOptions): World {
       dead = true;
       gen++;
       stop();
-      io?.disconnect();
       cover.disconnect();
       document.body.style.cursor = "";
       off.forEach((f) => f());

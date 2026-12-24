@@ -16,8 +16,6 @@ type WallProps = {
   place: string;
   /** Position on the street, when it isn't the place's own. */
   at?: number;
-  /** Walls at the same place, one after the other: 0, 1, 2. */
-  turn?: number;
   label: string;
   wide?: boolean;
   /** Less to read, so less scrolling to get past. */
@@ -30,7 +28,7 @@ type WallProps = {
  * A stretch of the page: a tall section with one painted wall in it. The section is what the page
  * scrolls through, and the wall stays in place while it does (see src/lib/street.ts and wall.css).
  */
-export function Wall({ id, place, at, turn = 0, label, wide, short, className, children }: WallProps) {
+export function Wall({ id, place, at, label, wide, short, className, children }: WallProps) {
   const n = stops.indexOf(place as (typeof stops)[number]);
   return (
     <section
@@ -41,7 +39,7 @@ export function Wall({ id, place, at, turn = 0, label, wide, short, className, c
       data-wide={wide || undefined}
       data-short={short || undefined}
       aria-labelledby={label}
-      style={{ ...coat(paint[place]), "--n": Math.round((at ?? n) * 2) + turn } as CSSProperties}
+      style={coat(paint[place])}
     >
       <div className="run">
         <div className="wall">

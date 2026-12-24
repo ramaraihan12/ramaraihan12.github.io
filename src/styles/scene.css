@@ -1,3 +1,12 @@
+/* Phones move the picture along with the page (street.ts). On a wide screen it's behind everything and stays there. */
+.scene-track {
+  display: contents;
+  /* A tap goes through to main: the scene listens on the whole page. */
+  pointer-events: none;
+}
+:root {
+  --dusk: linear-gradient(#27324a 0%, #4a4f68 34%, #8a6f70 52%, #3a3a44 53%, #22262d 100%);
+}
 /* The street. Dusk until the still arrives, the still until the canvas has something to show. */
 .scene {
   position: fixed;
@@ -5,7 +14,7 @@
   height: 100lvh;
   z-index: 0;
   overflow: hidden;
-  background: linear-gradient(#27324a 0%, #4a4f68 34%, #8a6f70 52%, #3a3a44 53%, #22262d 100%);
+  background: var(--dusk);
 }
 .scene-canvas {
   position: absolute;
@@ -70,11 +79,30 @@ html:not(.js) .gate-lines,
 [data-world="lost"] .scene-canvas {
   display: none;
 }
+/* The place isn't built yet. It fades in when it is. */
+[data-world="on"] .scene-canvas[data-bare] {
+  opacity: 0;
+  transition: none;
+}
 html:not(.js) .scene {
   position: absolute;
 }
 
 @media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  /* At the gate until street.ts takes over. As tall as what's read there, so the picture holds still while the wall covers it. */
+  .scene-track {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: calc(var(--band) + 100lvh);
+  }
+  .js .scene {
+    position: sticky;
+  }
+  [data-world="still"] [data-past] .gate-still {
+    display: none;
+  }
   .scene {
     height: var(--band);
   }
@@ -84,10 +112,6 @@ html:not(.js) .scene {
   }
   .gate-lines-tall {
     display: block;
-  }
-  /* Reading: the wall is over the picture. The scene can stop drawing (see data-covered). */
-  [data-covered] .scene-canvas {
-    visibility: hidden;
   }
 }
 
