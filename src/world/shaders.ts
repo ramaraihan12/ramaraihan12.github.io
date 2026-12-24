@@ -106,13 +106,13 @@ out vec2 u; void main(){ u=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.); gl_P
     `in vec2 u; uniform sampler2D a; out vec4 o; void main(){ vec2 h=u*.5; o=vec4(texture(a,h).r,texture(a,h+vec2(.5,0.)).r,texture(a,h+vec2(0.,.5)).r,texture(a,h+.5).r); }`,
   down: (l: boolean) =>
     FS +
-    `in vec2 u; uniform sampler2D a; uniform vec2 px; uniform float first; out vec4 o; vec3 s(vec2 d){ vec3 c=texture(a,u+d*px).rgb; ${l ? "if(first>0.)c*=c*6.;" : ""} if(first>0.){ c=min(c,vec3(14.)); float m=max(c.r,max(c.g,c.b)); c*=smoothstep(.7,2.2,m);} return c;} void main(){ vec3 c=(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.))+s(vec2(0.)))*.2; o=vec4(${l ? "first>0.?c/6.:c" : "c"},1.); }`,
+    `in vec2 u; uniform sampler2D a; uniform vec2 px; uniform float first; uniform vec4 uPart; out vec4 o; vec3 s(vec2 d){ vec3 c=texture(a,min((u+d*px)*uPart.xy,uPart.zw)).rgb; ${l ? "if(first>0.)c*=c*6.;" : ""} if(first>0.){ c=min(c,vec3(14.)); float m=max(c.r,max(c.g,c.b)); c*=smoothstep(.7,2.2,m);} return c;} void main(){ vec3 c=(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.))+s(vec2(0.)))*.2; o=vec4(${l ? "first>0.?c/6.:c" : "c"},1.); }`,
   up:
     FS +
     `in vec2 u; uniform sampler2D a; uniform vec2 px; out vec4 o; void main(){ vec3 c=vec3(0.); for(int i=0;i<8;i++){ float t=float(i)*.7854; c+=texture(a,u+vec2(cos(t),sin(t))*px*1.6).rgb; } o=vec4(c*.119,1.); }`,
   comp: (l: boolean) =>
     FS +
-    `in vec2 u; uniform sampler2D a,b; uniform float uExp,uT,uAsp,uFade; uniform vec3 uDark; out vec4 o;
+    `in vec2 u; uniform sampler2D a,b; uniform float uExp,uT,uAsp,uFade; uniform vec3 uDark; uniform vec4 uPart; out vec4 o;
 vec3 tone(vec3 x){ x*=.72; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec3 c=texture(a,u).rgb; ${l ? "c*=c*6.;" : ""} c+=texture(b,u).rgb*${l ? ".34" : ".055"}; c*=uExp; c*=1.-uDark.x*smoothstep(uDark.y+.25,uDark.y,u.x)*smoothstep(uDark.z+.17,uDark.z,u.y); vec2 v=(u-.5)*vec2(min(uAsp,1.4),1.); c*=1.-.40*dot(v,v); float m=dot(c,vec3(.25,.6,.15)); c=max(mix(vec3(m),c,1.12),0.); c=pow(tone(c),vec3(1./2.2)); float g=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453)-.5; o=vec4((c+g*.020*(1.-c*.6))*uFade,1.); }`,
+void main(){ vec3 c=texture(a,min(u*uPart.xy,uPart.zw)).rgb; ${l ? "c*=c*6.;" : ""} c+=texture(b,u).rgb*${l ? ".34" : ".055"}; c*=uExp; c*=1.-uDark.x*smoothstep(uDark.y+.25,uDark.y,u.x)*smoothstep(uDark.z+.17,uDark.z,u.y); vec2 v=(u-.5)*vec2(min(uAsp,1.4),1.); c*=1.-.40*dot(v,v); float m=dot(c,vec3(.25,.6,.15)); c=max(mix(vec3(m),c,1.12),0.); c=pow(tone(c),vec3(1./2.2)); float g=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453)-.5; o=vec4((c+g*.020*(1.-c*.6))*uFade,1.); }`,
 };

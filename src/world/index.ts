@@ -7,6 +7,7 @@ import { END, plot, PLOT, poles, PROJECTS, STOPS } from "./layout";
 import { paintSign, signFont } from "./sign";
 import { Passers, type Things } from "./passers";
 import { Part, Person } from "./rig";
+import { Gauge, SHARE, Sharp } from "./sharp";
 import { Sound } from "./sound";
 import { views } from "./views";
 import type { Ctx, Hit, PlaceView, Shot, Stop, ViewModule } from "./view";
@@ -52,6 +53,9 @@ const LEVELS: Level[] = [
   { px: 1.25e6, ms: 4, ref: 0.42, cheap: false },
   { px: 2.0e6, ms: 4, ref: 0.5, cheap: false },
 ];
+
+/** a phone turned on its side starts a new street, but what was too much for it stays too much */
+let most = 9;
 
 export function createWorld(o: WorldOptions): World {
   const subs: Record<string, Set<(e: any) => void>> = {},
@@ -306,6 +310,8 @@ export function createWorld(o: WorldOptions): World {
     wired.clear();
     cards = null;
     G = new Gfx(o.canvas);
+    gauge = new Gauge(G.gl, (ms) => sharp.took(ms));
+    built = false;
     // someone who comes in further up the street starts there
     if (target >= 1) pos = shownStop = Math.round(target);
     let n = 0;
@@ -355,6 +361,8 @@ export function createWorld(o: WorldOptions): World {
     strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 0, was: false }));
     first.forEach((i) => loading.add(i));
     turnUp(true);
+    await trial(my);
+    if (dead || my !== gen) return;
     resize();
     start();
     const up = () => {
@@ -392,6 +400,8 @@ export function createWorld(o: WorldOptions): World {
     im.close();
     r.meta.places.forEach((m: any, i: number) => i < PROJECTS.length && wire(i, m.signs));
   }
+  /** everything around you is there */
+  let built = false;
   /** Nobody pays for places they don't walk to: at the gate the street stays as it is until somebody moves. */
   let stirred = false,
     /** except the first place: once the gate stands and the browser has nothing else to do, a phone fetches that one too */
@@ -461,6 +471,7 @@ export function createWorld(o: WorldOptions): World {
     while (!dead && my === gen) {
       const want = (stirred || pos > 0 || target > 0 ? ahead() : calm ? [0] : []).filter((i) => !loading.has(i));
       const blurry = chunks.find((c) => c.half && stirred);
+      built = !want.length && !busy && !blurry;
       if (blurry && !want.length && !busy) await sharpen(blurry);
       for (const i of want.slice(0, Math.max(0, Math.min(3 - busy, MOST - loading.size)))) {
         busy++;
@@ -1210,13 +1221,20 @@ export function createWorld(o: WorldOptions): World {
     last = now;
     if (born < 0) born = t;
     step(Math.min(0.05, raw / 1000));
+    const ask = sharp.top && !fixed && limit < 40;
+    if (ask) gauge.begin();
     frame();
+    if (ask) gauge.end();
+    focus(raw);
     if (wait.length) wait.splice(0).forEach((f) => f());
     if (++seen > 30 && raw < 400) {
       avg += (raw - avg) * 0.05;
       slow = avg > limit ? slow + 1 : Math.max(0, slow - 2);
-      if (slow > 45 && !fixed && (level > 0 || capped())) {
-        if (level > 0) {
+      if (slow > 45 && !fixed && (G.zoom > 1 || level > 0 || capped())) {
+        if (G.zoom > 1) {
+          sharp.fall();
+          most = sharp.top;
+        } else if (level > 0) {
           before ??= { level, avg };
           level--;
         } else {
@@ -1228,15 +1246,51 @@ export function createWorld(o: WorldOptions): World {
         seen = -20;
         avg = 16;
         size();
-        emit("quality", { level, reason: "frames" });
+        emit("quality", { level, step: sharp.step, reason: "frames" });
       }
     }
   }
   let limit = 21.5,
     before: { level: number; avg: number } | null = null;
   const capped = () => limit < 40 && !!before && avg > 31 && avg < 36 && before.avg > 31 && before.avg < 36;
-  const fixed = typeof location !== "undefined" && /[?&]q=\d/.test(location.search);
-  if (fixed) level = +location.search.match(/[?&]q=(\d)/)![1];
+  const first = level,
+    pin = typeof location === "undefined" ? undefined : location.search.match(/[?&]q=(\d)/)?.[1],
+    fixed = !!pin,
+    /** ?q=4 and 5 are the sharper steps above the first size */
+    held = Math.max(0, +(pin ?? 0) - 3);
+  if (pin && !held) level = +pin;
+  /** Where the picture may get sharper than it starts. On phones and tablets smoothness comes first, so they stay as they are;
+   *  so does anything with few cores or little memory. */
+  const able = fixed
+      ? held > 0
+      : !small && !matchMedia("(pointer: coarse)").matches && navigator.hardwareConcurrency > 4 && !((navigator as any).deviceMemory < 4),
+    sharp = new Sharp();
+  let gauge: Gauge,
+    /** the canvas is this many times larger than the first size, and the picture gets there in this many steps */
+    full = 1,
+    steps = 0,
+    /** pixels the canvas may have */
+    spare = held ? (small ? 1.7e6 : 5.2e6) : 0,
+    tried = false,
+    /** how long the camera has stood still, and when a phone's page last moved */
+    rested = 0,
+    scrolled = -1e4;
+  const zoomOf = (n: number) => (n >= steps ? full : 1.3 ** n);
+  if (small && held) listen(window, "scroll", () => (scrolled = performance.now()), { passive: true });
+  /** Sharp while the camera stands still, light again when it moves. It slides from one to the other: a jump would show. */
+  function focus(raw: number) {
+    const moves = o.reduced ? fade < 1 : blink || Math.abs(target - pos) > 0.002 || Math.abs(speed) > 0.01;
+    rested = moves || last - scrolled < 200 ? 0 : rested + raw;
+    const goal = zoomOf(sharp.step),
+      still = rested > 350 && G.grow(goal);
+    G.zoom = still && goal >= G.zoom ? Math.min(goal, G.zoom + raw * 0.0012) : Math.max(still ? goal : 1, G.zoom - raw * 0.004);
+    if (fixed || !sharp.top || limit >= 40) return;
+    // no memory for it
+    const turn = rested > 350 && !still ? sharp.fall() : sharp.frame(raw, still && G.zoom === goal && built, (zoomOf(sharp.step + 1) / goal) ** 2);
+    if (!turn) return;
+    if (turn < 0) most = sharp.top;
+    emit("quality", { level, step: sharp.step, reason: turn < 0 ? "frames" : "room" });
+  }
   /** not before everything in the first picture is there: boot() gives it its size last */
   const drawable = () => !dead && road && far && G.lv && !G.gl.isContextLost();
   function start() {
@@ -1258,15 +1312,51 @@ export function createWorld(o: WorldOptions): World {
     if (document.hidden) sound.hush(true);
     cancelAnimationFrame(raf);
   }
-  function size() {
+  /** The canvas can't grow later on, and a large one takes time even when the street in it is drawn small. So the card shows
+   *  what it can do before anybody sees the first picture, in half a second at most. */
+  async function trial(my: number) {
+    if (!able || fixed || tried || !most || document.hidden) return;
+    size(true);
+    const w = o.canvas.clientWidth * o.canvas.clientHeight * Math.min(devicePixelRatio || 1, 2) ** 2;
+    if (w < G.W * G.H * 1.2) return;
+    tried = G.blind = true;
+    const gaps: number[] = [],
+      from = performance.now();
+    for (let p = from, t = p; t - from < 500 && !sharp.usual(6) && my === gen && !dead && !document.hidden; p = t) {
+      gauge.begin();
+      step(0);
+      frame();
+      gauge.end();
+      await Promise.race([new Promise(requestAnimationFrame), new Promise((r) => setTimeout(r, 100))]);
+      gaps.push((t = performance.now()) - p);
+    }
+    G.blind = false;
+    const ms = sharp.usual(6),
+      beat = clamp(gaps.sort((a, b) => a - b)[Math.floor(gaps.length * 0.2)], 6.9, 16.7);
+    if (ms) spare = Math.min(5.2e6, (G.W * G.H * SHARE * beat) / ms);
+    sharp.forget();
+  }
+  function size(dry = false) {
     const w = o.canvas.clientWidth || innerWidth,
       h = o.canvas.clientHeight || innerHeight,
       L = LEVELS[level],
-      d = Math.min(devicePixelRatio || 1, small ? 2 : 1.5),
-      at = (px: number) => Math.min(1, Math.sqrt(px / (w * h * d * d))) * d,
-      k = at(L.px),
-      c = at(LEVELS[small ? 1 : 3].px);
-    G.size(w * k, h * k, L, w * Math.max(c, k), h * Math.max(c, k));
+      at = (px: number, d: number) => Math.min(Math.min(devicePixelRatio || 1, d), Math.sqrt(px / (w * h))),
+      d = small ? 2 : 1.5,
+      c = at(LEVELS[first].px, d),
+      own = Math.min(devicePixelRatio || 1, d),
+      // a few percent short of the screen's own pixels is a blur for nothing
+      k = level < first || pin ? at(L.px, d) : able && own < c * 1.05 ? own : c,
+      whole = at(small ? 1.7e6 : 5.2e6, small ? 3 : 2),
+      // all the way if it gets near: a cold card looks slower than it is, and nothing is as sharp as the screen's own pixels
+      top = at(spare, 9) > whole * 0.75 ? whole : at(spare, 9),
+      C = top > Math.max(c, k) * 1.1 ? top : Math.max(c, k);
+    // on trial the canvas waits
+    if (dry) G.size(w * k, h * k, L, o.canvas.width, o.canvas.height);
+    else G.size(w * k, h * k, L, w * C, h * C);
+    full = level === first ? C / k : 1;
+    steps = full > 1.1 ? Math.ceil(Math.log(full) / Math.log(1.3) - 0.3) : 0;
+    sharp.top = Math.min(most, steps);
+    sharp.step = held ? Math.min(held, steps) : Math.min(sharp.step, sharp.top);
   }
   /** Nobody saw the last moments: whatever was coming or going has done so, and that's drawn at once. */
   function settle() {
@@ -1279,6 +1369,8 @@ export function createWorld(o: WorldOptions): World {
   }
   function resize() {
     if (G?.gl && road) {
+      // a window being dragged is no time to make room for more
+      rested = 0;
       size();
       if (!running && !dead) {
         step(0);
@@ -1422,6 +1514,8 @@ export function createWorld(o: WorldOptions): World {
     clearTimeout(gone);
     actors = null;
     if (level > 0) level--;
+    // it may well have been the memory
+    most = 0;
     tog = -99;
     born = -1;
     run();
@@ -1541,6 +1635,7 @@ export function createWorld(o: WorldOptions): World {
           get level() {
             return level;
           },
+          sharp,
           vp: () => lastF!.vp,
         },
       }),

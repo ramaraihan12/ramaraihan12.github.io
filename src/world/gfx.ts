@@ -114,6 +114,10 @@ export class Gfx {
   H = 2;
   RT: any = null;
   lv!: Level;
+  /** how much larger than W x H the street is drawn, up to what grow() made room for. Glow and reflections stay as they are: only the sharpness changes. */
+  zoom = 1;
+  /** draw everything but the canvas itself: WebKit loses a canvas that gets its size after it has shown something */
+  blind = false;
   ms = 0;
   private an: any;
   private fmt!: number;
@@ -417,6 +421,7 @@ export class Gfx {
     this.W = w;
     this.H = h;
     this.lv = lv;
+    this.zoom = 1;
     this.freeTargets();
     const n = 4;
     this.RT = {
@@ -424,6 +429,33 @@ export class Gfx {
       ref: this.target(Math.max(2, (w * lv.ref) | 0), Math.max(2, (h * lv.ref) | 0), { depth: true, mip: true }),
       dn: Array.from({ length: n }, (_, i) => this.target(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)), {})),
     };
+  }
+  /** the street at k times W x H, in whole pixels. A pixel off the canvas would blur everything. */
+  private pixels(k: number) {
+    const { width: w, height: h } = this.canvas,
+      [a, b] = [Math.round(this.W * k), Math.round(this.H * k)];
+    return k > 1 && Math.abs(a - w) < 4 && Math.abs(b - h) < 4 ? [w, h] : [a, b];
+  }
+  /** Room for a sharper picture, made before it's needed: new targets while somebody looks are a hitch. false: no memory for it. */
+  grow(k: number) {
+    const gl = this.gl,
+      was = this.RT.main,
+      [w, h] = this.pixels(k);
+    if (was.w >= w && was.h >= h) return true;
+    gl.getError();
+    const t = this.target(w, h, { ms: this.lv.ms || undefined, depth: true });
+    let ok = true;
+    for (const f of [t.fb, t.mfb])
+      if (f) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        ok &&= gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        gl.depthMask(true);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      }
+    ok &&= !gl.getError();
+    (ok ? was : t).free();
+    if (ok) this.RT.main = t;
+    return ok;
   }
   freeTargets() {
     if (this.RT) [this.RT.main, this.RT.ref, ...this.RT.dn].forEach((t: any) => t.free());
@@ -459,22 +491,28 @@ export class Gfx {
       R = this.RT;
     this.frameNo++;
     this.bind(7, this.T.sky);
-    const go = (t: any, fb: any, mir: number) => {
+    const go = (w: number, h: number, fb: any, mir: number) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.viewport(0, 0, t.w, t.h);
+      gl.viewport(0, 0, w, h);
       gl.depthMask(true);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      scene(mir, t.w, t.h);
+      scene(mir, w, h);
     };
-    go(R.ref, R.ref.fb, 1);
+    go(R.ref.w, R.ref.h, R.ref.fb, 1);
     this.bind(0, R.ref.t);
     gl.generateMipmap(gl.TEXTURE_2D);
-    const m = R.main;
-    go(m, m.mfb || m.fb, 0);
+    // the street fills the lower left part of its target
+    const m = R.main,
+      [w, h] = this.pixels(this.zoom).map((x, i) => Math.min(x, i ? m.h : m.w)),
+      part = (p: any, on = true) => {
+        if (on) gl.uniform4f(p.u("uPart"), w / m.w, h / m.h, (w - 0.5) / m.w, (h - 0.5) / m.h);
+        else gl.uniform4f(p.u("uPart"), 1, 1, 1, 1);
+      };
+    go(w, h, m.mfb || m.fb, 0);
     if (m.mfb) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, m.mfb);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, m.fb);
-      gl.blitFramebuffer(0, 0, m.w, m.h, 0, 0, m.w, m.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
     gl.disable(gl.DEPTH_TEST);
@@ -490,7 +528,9 @@ export class Gfx {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
       gl.viewport(0, 0, t.w, t.h);
       this.bind(0, s.t);
-      gl.uniform2f(p.u("px"), 1 / s.w, 1 / s.h);
+      // the glow is as wide at every sharpness
+      gl.uniform2f(p.u("px"), 1 / (i ? s.w : this.W), 1 / (i ? s.h : this.H));
+      part(p, !i);
       gl.uniform1f(p.u("first"), i ? 0 : 1);
       tri();
       s = t;
@@ -510,6 +550,7 @@ export class Gfx {
       s = t;
     }
     gl.disable(gl.BLEND);
+    if (this.blind) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     p = this.P.comp;
@@ -518,6 +559,7 @@ export class Gfx {
     this.bind(1, R.dn[0].t);
     gl.uniform1i(p.u("a"), 0);
     gl.uniform1i(p.u("b"), 1);
+    part(p);
     gl.uniform1f(p.u("uExp"), f.exp);
     gl.uniform1f(p.u("uT"), f.t % 10);
     gl.uniform1f(p.u("uAsp"), this.W / this.H);
