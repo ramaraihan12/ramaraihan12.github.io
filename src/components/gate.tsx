@@ -73,6 +73,10 @@ export function Work() {
       <Names list={groups.web} />
       <h3 className="mid">{workCopy.otherTitle}</h3>
       <Names list={groups.other} />
+      <h3 className="mid">{workCopy.jobTitle}</h3>
+      {workCopy.job.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
       <p>{workCopy.private}</p>
       <p className="work-upstream">
         {upstreamCopy.text}{" "}

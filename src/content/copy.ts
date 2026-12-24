@@ -72,7 +72,13 @@ export const workCopy = {
   otherTitle: "Other things I've built",
   noScript: "The simulation on each wall needs JavaScript.",
   walk: "Every project has a place on this street. Stop at one and watch it work. Most have a bad day you can cause.",
-  private: "My code from work is in private repos, so it isn't listed here.",
+  jobTitle: "At my job",
+  job: [
+    "I built an LMS for student clubs with Next.js and MongoDB. It handles enrolment, attendance, reviews and PDF certificates.",
+    "I also took over a Laravel school system, audited it, fixed security issues and added an exam module. Together they serve 1,000+ students.",
+    "I'm the only in-house developer, so I work much like a forward deployed engineer. I talk with tutors and staff, work out what they need, build it and show them how to use it.",
+  ],
+  private: "That code is in private repos, so it has no place on this street.",
 } as const;
 
 /** Merged work in other people's repos. The links follow the sentence. */
@@ -100,7 +106,7 @@ export const stopCopy = {
 
 export const aboutCopy = {
   title: "About me",
-  body: "As the one in-house developer, I work much like a forward deployed engineer: I talk with tutors and staff, work out what they need, build it and show them how to use it.",
+  body: "Besides my developer job I teach Python, pandas and scikit-learn at a vocational high school. My degree is in informatics education.",
   /** One alt for both crops, so it says only what both show. */
   photoAlt: "Rama Raihan in a black tuxedo and bow tie",
 } as const;
