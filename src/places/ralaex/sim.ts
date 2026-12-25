@@ -33,8 +33,8 @@ export const create = (seed = 1) =>
         return { t: 0, budget: { name: "Groceries", limit: LIMIT, start: START, spent: START }, spends: [], warnings: [] };
       },
       actions: (s) => [
-        { id: "month", label: "Start a new month", kind: "fix", disabled: !s.budget.spent || s.spends.some((x) => !x.counted) },
         { id: "spend", label: "Log a spend", kind: "do", disabled: s.budget.spent >= LIMIT * 1.4 || s.spends.filter((x) => !x.counted).length >= 3 },
+        { id: "month", label: "Start a new month", kind: "fix", disabled: !s.budget.spent || s.spends.some((x) => !x.counted) },
       ],
       act: {
         spend(s) {

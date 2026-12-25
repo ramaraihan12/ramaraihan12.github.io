@@ -259,6 +259,8 @@ export const view: ViewModule = {
           str.push(p);
         }
         c.ropes.line(str, 0.004, 0);
+        // tied to the roof at both ends
+        for (const e of [s0, s1]) c.ropes.line([e, [e[0], e[1], 2.86]], 0.004, 0);
         // the box where the line comes in: green while it is up, red while it is not
         S.box([eave[0] + 0.03, eave[1], eave[2] - 0.02], [0.07, 0.16, 0.12], [0.75, 0.74, 0.68]);
         const lamp: V3 = on ? [0.2, 1, 0.4] : [1, 0.14, 0.08];

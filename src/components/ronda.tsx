@@ -98,13 +98,16 @@ export function Ronda() {
           <ol className="numbers" aria-label={howCopy.embedLabel}>
             {queryHead.map((v, i) => (
               <li key={i} style={{ "--v": (v / peak).toFixed(3) } as CSSProperties}>
-                {v.toFixed(4).replace("-", "−")}
+                {v.toFixed(3).replace("-", "−")}
               </li>
             ))}
           </ol>
         </div>
-        <p id="retrieve">
-          {howCopy.retrieve} <a href={`${site.source}/blob/main/scripts/notes.json`}>{howCopy.allNotes}</a>
+        <p id="retrieve">{howCopy.retrieve}</p>
+        <p>
+          <a className="line-link" href={`${site.source}/blob/main/scripts/notes.json`}>
+            {howCopy.allNotes}
+          </a>
         </p>
       </div>
     </Wall>

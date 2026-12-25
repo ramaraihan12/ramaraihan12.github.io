@@ -16,4 +16,4 @@ export const sourceLinks: Record<string, string> = Object.fromEntries(
  * and must match a rank in retrieval.top.
  */
 export const answer =
-  "Rama Raihan is a full-stack developer from Salatiga, a small city in the hills of Central Java. He builds and runs web apps in Laravel and Next.js [1]. He also built the finance app he and his wife log their spending in [2]. Lately he's been building AI apps: RAG, agents, chatbots and workflow automation [3]. On his Indonesian projects, payments go through Midtrans [4]. He works on UTC+7 and is happy to join a remote team anywhere [5].";
+  "Rama Raihan is a full-stack developer from Salatiga, a small city in the hills of Central Java. He builds and runs web apps in Laravel and Next.js [1]. He also built the finance app he and his wife log their spending in [2]. Lately he's been building AI apps: RAG, agents, chatbots and workflow automation [3]. His Indonesian projects use Midtrans for payments [4]. He works on UTC+7 and is happy to join a remote team anywhere [5].";

@@ -4,6 +4,9 @@ import { sims } from "@/places";
 import { BadDay } from "./bad-day";
 import { Sign, Wall } from "./wall";
 
+/** A login never breaks at its hyphen: you couldn't tell whether the hyphen belongs to it. */
+const whole = (note: string) => note.split(/(\S*[-@]\S*)/).map((part, i) => (i % 2 ? <span key={i}>{part}</span> : part));
+
 /** One project's wall. */
 export async function Stop({ project, short, cut }: { project: Project; short?: boolean; cut: string }) {
   const { name, sign, line, summary, flow, stack, href, demo, demoLabel, demoNote, image } = project;
@@ -41,7 +44,7 @@ export async function Stop({ project, short, cut }: { project: Project; short?: 
             </a>
           ) : null}
         </p>
-        {demoNote ? <p className="stop-note">{demoNote}</p> : null}
+        {demoNote ? <p className="stop-note">{whole(demoNote)}</p> : null}
 
         {flow ? (
           <div className="flow">

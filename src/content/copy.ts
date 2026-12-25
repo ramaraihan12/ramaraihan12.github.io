@@ -1,7 +1,7 @@
 /**
  * The words on the page that aren't notes or project write-ups, grouped by where they're painted.
- * Change a line here and the page follows. Counts come from the content files, so "11 AI apps and
- * tools" stays right when a project is added.
+ * Change a line here and the page follows. Counts come from the content files, so "Ten AI apps
+ * and tools" stays right when a project is added.
  */
 import { aiProjects, otherProjects, webProjects } from "./projects";
 import { site } from "./site";
@@ -96,7 +96,7 @@ export const stopCopy = {
   /** Under the buttons. */
   simNote: "This is a small simulation. The links below go to the real project.",
   failed: "Didn't load. Press again to retry.",
-  flow: "How a request moves through it",
+  flow: "How it works",
   stack: "Built with",
   demo: "Try it",
   code: "Read the code",

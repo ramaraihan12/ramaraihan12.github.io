@@ -47,11 +47,11 @@ def pictures():
         if i % 10 == 0:
             signs.txt(d, 660, str(i), y, 30, (40, 50, 52), 800, x=(300 if i < 10 else 282) - 18)
     signs.save(im, "ttcount")
-    im, d = signs.new(1200, 96, (47, 127, 116))
+    im, d = signs.new(3788, 96, (47, 127, 116))
     for i, w in enumerate(("BUG", "FEATURE", "QUESTION", "DOCS")):
-        f = signs.font(58, 900)
+        f = signs.font(84, 900)
         b = d.textbbox((0, 0), w, font=f)
-        d.text((150 + i * 300 - (b[2] - b[0]) / 2 - b[0], 48 - (b[1] + b[3]) / 2), w, font=f, fill=(255, 246, 222))
+        d.text((3788 * (0.5 + DU[i] / 2.88) - (b[2] - b[0]) / 2 - b[0], 48 - (b[1] + b[3]) / 2), w, font=f, fill=(255, 246, 222))
     signs.save(im, "ttnames")
 
 

@@ -108,8 +108,8 @@ export const create = (seed = 1) =>
         const disabled = s.issues.filter((i) => i.step !== "done").length >= 3;
         return [
           { id: "clear", label: "Open a clear issue", kind: "do", disabled },
-          { id: "repeat", label: "Open a repeat", kind: "do", disabled },
-          { id: "thin", label: "Open a thin one", kind: "do", disabled },
+          { id: "repeat", label: "Open a duplicate", kind: "do", disabled },
+          { id: "thin", label: "Open one with no details", kind: "do", disabled },
           { id: "unclear", label: "Open an unclear one", kind: "do", disabled },
         ];
       },

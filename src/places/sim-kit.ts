@@ -169,4 +169,4 @@ export function drop<T>(list: T[], item: T) {
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Rp 4,350,000 */
-export const rupiah = (n: number) => `Rp ${n.toLocaleString("en-US")}`;
+export const rupiah = (n: number) => `Rp\u00a0${n.toLocaleString("en-US")}`;

@@ -27,7 +27,7 @@ export const stack: StackGroup[] = [
     name: "Frontend",
     key: "frontend",
     items: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Vite"],
-    note: "Most of my apps run on Next.js. I write everything in TypeScript now.",
+    note: "Most of my apps run on Next.js. My frontend code is all TypeScript now.",
   },
   {
     name: "Backend",

@@ -247,6 +247,9 @@
   /* The three notes come and go inside this, so the bands under it stay put. */
   min-height: 19rem;
 }
+.ask-out:empty {
+  min-height: 0;
+}
 .ask-head {
   font-weight: 800;
 }

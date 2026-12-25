@@ -163,6 +163,9 @@ html:not(.js) .bad {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.stop-note span {
+  display: inline-block;
+}
 .flow,
 .stack {
   margin-top: 1.75rem;
@@ -180,8 +183,9 @@ html:not(.js) .bad {
   line-height: 1.12;
   letter-spacing: -0.02em;
 }
+/* A step stays in one piece, with its arrow behind it. */
 .flow li {
-  display: inline;
+  display: inline-block;
 }
 .flow li:not(:last-child)::after {
   content: "";

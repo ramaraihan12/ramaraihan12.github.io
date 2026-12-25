@@ -108,7 +108,7 @@ export const create = (seed = 1) =>
       readouts: (s) => [
         { label: "model", value: s.model.p >= 1 ? "in the browser" : "downloading" },
         { label: "internet", value: s.online ? "on" : "off" },
-        { label: "same as the maintainer", value: s.test.done ? `${s.test.matched} of ${s.test.done}` : "not checked yet" },
+        { label: "agrees with the maintainer", value: s.test.done ? `${s.test.matched} of ${s.test.done}` : "not checked yet" },
       ],
     };
   });

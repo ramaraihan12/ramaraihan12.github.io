@@ -141,7 +141,7 @@ export const create = (seed = 1) =>
             }],
             [1, () => {
               chat.step = "done";
-              line = `A person has the chat now, with ticket ${chat.ticket}.`;
+              line = `They were upset, so a person has the chat now. The ticket is ${chat.ticket}.`;
             }],
           );
         },

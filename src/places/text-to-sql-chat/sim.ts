@@ -94,7 +94,7 @@ export const create = (seed = 1) =>
           a.step = "stopped";
           a.verdict = "blocked";
           a.reason = "Only SELECT queries are allowed (got DELETE).";
-          line = "Stopped. Only SELECT queries are allowed, so the DELETE never reached the database.";
+          line = "Stopped. Only SELECT is allowed, so the DELETE never ran and every order is still there.";
         });
         return;
       }

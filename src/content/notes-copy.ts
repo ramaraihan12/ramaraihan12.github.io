@@ -19,7 +19,7 @@ export const howCopy = {
   embed: `Then the model, running on my laptop through Ollama, turns those tokens into ${retrieval.dims.toLocaleString("en-US")} numbers. Here are the first ${retrieval.queryHead.length}.`,
   embedLabel: `The first ${retrieval.queryHead.length} numbers`,
   retrieve: `Those numbers get compared with ${retrieval.points.length} short notes I wrote about myself and my work. The ${countWord(topK)} closest come back, and those are the sources above.`,
-  allNotes: `All ${retrieval.points.length} notes`,
+  allNotes: `See all ${retrieval.points.length} notes`,
 } as const;
 
 /** By the questions, while the 3D street is running. */

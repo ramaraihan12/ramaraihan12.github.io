@@ -27,9 +27,9 @@ export type Project = {
 
 /**
  * No href means there's nothing public to link to, so the name is shown without a link.
- * Has `image` and the `demo` fields from Project too.
+ * Has the rest of Project too.
  */
-export type OtherProject = Omit<Project, "flow" | "href"> & { href?: string };
+export type OtherProject = Omit<Project, "href"> & { href?: string };
 
 const repo = (name: string) => `https://github.com/ramaraihan12/${name}`;
 const shot = (name: string, alt: string, width: number, height: number): ProjectImage => ({
@@ -95,7 +95,7 @@ export const aiProjects: Project[] = [
   {
     name: "invoice-flow",
     summary:
-      "Laravel app for Indonesian supplier invoices. An LLM reads the PDF or photo, then plain code checks the math, the PPN and the NPWP. Nothing is exported until a person approves it, and the export webhook is HMAC-signed.",
+      "Laravel app for Indonesian supplier invoices. An LLM reads the PDF or photo, then plain code checks the math, the VAT (PPN) and the tax number (NPWP). Nothing is exported until a person approves it, and the export webhook is HMAC-signed.",
     flow: ["upload", "llm extract", "math + ppn check", "review + approve", "signed webhook"],
     stack: ["Laravel 12", "Prism", "Queues", "Postgres"],
     href: repo("invoice-flow"),
@@ -116,7 +116,7 @@ export const aiProjects: Project[] = [
     stack: ["Python", "LangChain", "Streamlit", "MCP"],
     href: repo("text-to-sql-chat"),
     demo: "https://text-to-sql-chat.streamlit.app",
-    demoNote: "It sleeps when idle, so you may need to click the wake button first.",
+    demoNote: "It sleeps when idle, so you may need to press the wake button first.",
     image: shot(
       "text-to-sql-chat",
       "The chat answering “Revenue per city in September 2026” with one sentence and a bar chart of ten cities.",
@@ -175,22 +175,6 @@ export const aiProjects: Project[] = [
     demo: "https://ramaraihan.is-a.dev/local-ai-coding-setup/",
     demoLabel: "Project page",
   },
-  {
-    name: "pandas-drills",
-    summary:
-      "15 pandas exercises that run and grade themselves in the browser, so practice needs no server and works offline. Feedback is rule-based, like \"Did you mean 'product'?\", with no LLM because my students can be under 18. A teacher makes a class link, students join with a nickname only, and a private link shows who is stuck and which mistakes are common. Grading runs in the browser, so it's practice, not an exam.",
-    flow: ["write pandas", "pyodide runs it", "grade vs reference", "hint", "teacher heatmap"],
-    stack: ["TypeScript", "Pyodide", "Cloudflare Workers", "D1"],
-    href: repo("pandas-drills"),
-    demo: "https://ramaraihan.is-a.dev/pandas-drills/",
-    demoNote: "The first visit downloads Python and pandas, so give it a moment. The teacher view is at #/demo-class.",
-    image: shot(
-      "pandas-drills",
-      "The first exercise passed: the check says the result matches the reference answer, with the 15 exercises listed on the left.",
-      1280,
-      900,
-    ),
-  },
 ];
 
 /** Web apps and tools with no model in them. */
@@ -246,7 +230,7 @@ export const webProjects: Project[] = [
   {
     name: "pg-backup",
     summary:
-      "Go CLI that streams Postgres backups to S3-compatible storage, compressed and encrypted on the way. A backup you haven't restored isn't a backup, so verify restores it into a scratch database, compares row counts, runs your SQL checks and drops it. Tested on MinIO and Postgres 17 only.",
+      "Go CLI that streams Postgres backups to S3-compatible storage, compressed and encrypted on the way. A backup you haven't restored isn't a backup, so the verify command restores it into a scratch database, compares row counts, runs your SQL checks and drops it. Tested on MinIO and Postgres 17 only.",
     flow: ["pg_dump", "zstd", "age encrypt", "s3 upload", "restore drill"],
     stack: ["Go", "PostgreSQL", "zstd", "age", "MinIO"],
     href: repo("pg-backup"),
@@ -264,6 +248,22 @@ export const otherProjects: OtherProject[] = [
     href: repo("project-clipper"),
     demo: "https://ramaraihan.is-a.dev/project-clipper/",
     demoLabel: "Project page",
+  },
+  {
+    name: "pandas-drills",
+    summary:
+      "15 pandas exercises that run and grade themselves in the browser, so practice needs no server and works offline. Feedback is rule-based, like \"Did you mean 'product'?\", with no LLM because my students can be under 18. A teacher makes a class link, students join with a nickname only, and a private link shows who is stuck and which mistakes are common. Grading runs in the browser, so it's practice, not an exam.",
+    flow: ["write pandas", "pyodide runs it", "grade vs reference", "hint", "teacher heatmap"],
+    stack: ["TypeScript", "Pyodide", "Cloudflare Workers", "D1"],
+    href: repo("pandas-drills"),
+    demo: "https://ramaraihan.is-a.dev/pandas-drills/",
+    demoNote: "The first visit downloads Python and pandas, so give it a moment. The teacher view is at #/demo-class.",
+    image: shot(
+      "pandas-drills",
+      "The first exercise passed: the check says the result matches the reference answer, with the 15 exercises listed on the left.",
+      1280,
+      900,
+    ),
   },
   {
     name: "ralaex",

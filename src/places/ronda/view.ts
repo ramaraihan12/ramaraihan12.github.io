@@ -8,7 +8,7 @@ import { euler } from "@/world/rig";
 export const view: ViewModule = {
   stop: {
     eye: [1.7, 77.4, 1.5],
-    at: [1.0, 87.2, 2.95],
+    at: [0.5, 87.2, 2.95],
     w: 8.6,
     h: 6.6,
     phone: { eye: [1.7, 77.2, 1.5], at: [1.0, 87.2, 2.85], w: 8.6, h: 6.6 },

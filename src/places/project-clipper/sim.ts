@@ -58,7 +58,7 @@ export const create = (seed = 1) =>
             [1.4, () => {
               s.step = "cropping";
               s.clips.forEach((c) => k.run(c.crop, 0.9));
-              line = "Each one is cropped to a tall frame around the face.";
+              line = "Each clip is cropped to a tall frame around the face.";
             }],
             [1.1, () => {
               s.step = "subtitles";

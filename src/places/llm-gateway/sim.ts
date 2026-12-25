@@ -203,7 +203,7 @@ export const create = (seed = 1) =>
       readouts: (s) => [
         { label: "answered and logged", value: String(s.totals.logged) },
         { label: "your last answer", value: s.keys[0].last === "cache" ? "from the cache" : `from ${s.lines.find((l) => l.id === s.keys[0].last)?.name}` },
-        { label: "left for your key", value: `${s.keys[0].left} of ${s.keys[0].limit}` },
+        { label: "requests left on your key", value: `${s.keys[0].left} of ${s.keys[0].limit}` },
         { label: "turned back", value: String(s.totals.limited) },
       ],
     };
