@@ -174,28 +174,33 @@ main {
     margin-top: clamp(1.75rem, 5.5svh, 3.75rem);
   }
 
+  /* A wall comes round while the one before it is still leaving, so there's always one you can read. */
   .js .leg + .leg {
-    margin-top: -100svh;
+    margin-top: -139svh;
+  }
+  /* On the same side of the street it was standing behind that one. */
+  .js [data-out] {
+    z-index: 1;
   }
   .js .leg::after {
     content: "";
     display: block;
-    height: 85svh;
+    height: 90svh;
   }
   .js .leg[data-short]::after {
-    height: 70svh;
+    height: 75svh;
   }
   .js .leg:last-child::after {
     display: none;
   }
   .js .run {
     position: sticky;
-    top: calc(100svh - var(--run, 155svh));
+    top: calc(100svh - var(--run, 160svh));
   }
   .js .leg + .leg .run::after {
     content: "";
     display: block;
-    height: 55svh;
+    height: 60svh;
   }
   .js .wall {
     position: sticky;

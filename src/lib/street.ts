@@ -124,7 +124,7 @@ function measure() {
     // Tall walls: pinned at the top, then scrolled, then pinned again at the foot.
     run.style.setProperty("--run", `${run.offsetHeight}px`);
     const gone = start + el.offsetHeight - svh;
-    const turn = svh * 0.55;
+    const turn = svh * 0.6;
     return { ...base, from: start, here: i ? start + turn : 0, leave: gone - turn, gone };
   });
   legs.forEach((leg, i) => {
@@ -185,8 +185,9 @@ function follow() {
 /** Turns each wall that's near. e is 0 when it faces you and 1 when it's edge-on. */
 function pose(leg: Leg, at: number) {
   const out = at > leg.leave;
-  const e = out ? clamp((at - leg.leave) / ((leg.gone - leg.leave) * 0.86)) : leg.here > leg.from ? 1 - clamp((at - leg.from) / (leg.here - leg.from)) : 0;
-  const paint = out ? 1 : clamp(2.3 * (1 - e) - 1.25);
+  const e = out ? clamp((at - leg.leave) / (leg.gone - leg.leave)) : leg.here > leg.from ? 1 - clamp((at - leg.from) / (leg.here - leg.from)) : 0;
+  // The sign is dry by the time you can read it, about halfway round.
+  const paint = out ? 1 : clamp(3.6 * (1 - e) - 0.44);
   const key = `${out ? 1 : 0}${e.toFixed(4)}`;
   if (key === leg.shown) return;
   const was = leg.shown;
@@ -196,21 +197,22 @@ function pose(leg: Leg, at: number) {
   if (!was || away !== was.endsWith("1.0000")) leg.el.toggleAttribute("data-away", away);
   wall.style.setProperty("--paint", paint.toFixed(3));
   leg.el.toggleAttribute("data-wet", paint < 1);
+  leg.el.toggleAttribute("data-out", out);
   if (reduced) {
     wall.style.transform = away ? "translateX(-200vw)" : "";
-    wall.style.opacity = String(1 - clamp(e * 1.6 - 0.3));
+    wall.style.opacity = String(clamp(1.9 - e * 2));
     wall.style.setProperty("--paint", "1");
     return;
   }
   if (leg.open) {
-    // You walk past the words: they grow, slide off low on the left and are gone before the wall comes.
+    // You walk past the words: they grow, slide off low on the left and are gone when the wall has come round.
     wall.style.transformOrigin = "60% 40%";
     wall.style.transform = e ? `scale(${(1 + e * 0.7).toFixed(4)})` : "";
-    wall.style.opacity = e ? clamp(1 - e * 1.7).toFixed(3) : "";
+    wall.style.opacity = e ? clamp(1.5 - e * 1.55).toFixed(3) : "";
     return;
   }
-  // Out is quick to start, in is slow to finish, and both pass the same way: down the street.
-  const t = out ? e ** 1.5 : 1 - (1 - e) ** 1.7;
+  // Both turn slowest while they can be read, and both pass the same way: down the street.
+  const t = e ** 1.9;
   const w = window.innerWidth;
   const x = side * w * 0.5;
   const eye = out ? `calc(100% - ${(vh / 2).toFixed(0)}px)` : `${(vh / 2).toFixed(0)}px`;
