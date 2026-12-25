@@ -12,7 +12,7 @@ import { Sound } from "./sound";
 import { views } from "./views";
 import type { Ctx, Hit, PlaceView, Shot, Stop, ViewModule } from "./view";
 
-type WorldEvent = "ready" | "pick" | "quality" | "lost" | "back";
+type WorldEvent = "ready" | "pick" | "lost" | "back";
 type Chunk = {
   name: string;
   y: [number, number];
@@ -137,8 +137,11 @@ export function createWorld(o: WorldOptions): World {
   const url = (n: string, ext: string, low = small) => `${o.assets}${n}.${ext}${ext === "geo" ? "" : low ? "-s.webp" : ".webp"}`;
   /** people and movable things: each has a mesh of its own, in the order the bake wrote them */
   const things = async (r: any, still: boolean) => {
-    const out: { part: Part; mesh: Mesh }[] = [];
-    for (const m of (r.meta.parts ?? []) as any[])
+    const my = gen,
+      out: { part: Part; mesh: Mesh }[] = [];
+    for (const m of (r.meta.parts ?? []) as any[]) {
+      // the graphics context went away meanwhile: nothing of this belongs in the next one
+      if (dead || my !== gen) break;
       out.push({
         part: m.rig ? new Person(m, still) : new Part(m),
         mesh: await G.mesh(r, m, m.v[0], m.v[1], [
@@ -150,6 +153,7 @@ export function createWorld(o: WorldOptions): World {
           [3, false],
         ]),
       });
+    }
     return out;
   };
   async function chunk(name: string, at = -1, half = false): Promise<Chunk | null> {
@@ -157,13 +161,19 @@ export function createWorld(o: WorldOptions): World {
     const my = gen,
       low = small || half,
       gone = () => dead || my !== gen,
-      [r, li, al, rd] = await Promise.all([
+      [r, li, al, rd, mod] = await Promise.all([
         geo(url(name, "geo")),
         G.image(url(name, "light", low)),
         G.image(url(name, "albedo", low)),
         name === "gate" || name === "edges" ? null : G.image(url(name, "road")),
-      ]);
-    if (gone()) return null;
+        // with the rest: if it doesn't arrive, nothing is on the graphics card yet
+        at >= 0 ? views[name]() : undefined,
+      ]),
+      drop = () => {
+        for (const im of [li, al, rd]) im?.close();
+        return null;
+      };
+    if (gone()) return drop();
     const m = r.meta,
       c: Chunk = {
         name,
@@ -185,7 +195,7 @@ export function createWorld(o: WorldOptions): World {
         [4, false],
         [2, true],
       ]);
-    if (gone()) return null;
+    if (gone()) return drop();
     if (m.v)
       c.v = await G.mesh(r, m, m.v[0], m.v[1], [
         [3, true],
@@ -194,9 +204,9 @@ export function createWorld(o: WorldOptions): World {
         [3, false],
         [4, false],
       ]);
-    if (gone()) return null;
+    if (gone()) return drop();
     c.parts = await things(r, o.reduced);
-    if (gone()) return null;
+    if (gone()) return drop();
     await skin(c, li, al);
     if (rd && !gone()) {
       c.road = G.tex(rd, { mip: false });
@@ -211,8 +221,8 @@ export function createWorld(o: WorldOptions): World {
       b.paint(paintSign(s, w / h, Math.min(small ? 768 : 1280, Math.round(w * 420))));
       c.boards.push(b);
     }
-    if (at >= 0) {
-      c.mod = await views[name]();
+    if (mod) {
+      c.mod = mod;
       await breathe();
       if (gone()) return null;
       const p = plot(at);
@@ -303,6 +313,8 @@ export function createWorld(o: WorldOptions): World {
     missed = new Map<number, number>();
   async function boot() {
     const my = ++gen;
+    // after a lost context the old places are still listening to their simulations
+    chunks.forEach((c) => c.hush?.());
     chunks = [];
     tubeList = [];
     loading.clear();
@@ -348,11 +360,11 @@ export function createWorld(o: WorldOptions): World {
       farTown(),
       people(my),
       street(my),
-      ...first.map((i) => chunk(PLOTS[i], i, !small && !pos)),
+      // one that doesn't arrive is asked for again by rest()
+      ...first.map((i) => chunk(PLOTS[i], i, !small && !pos).then((c) => c && loading.add(i)).catch(() => {})),
     ]);
     if (dead || my !== gen) return;
     strokes = Array.from({ length: chunks.find((c) => c.name === "gate")!.meta.anchors.strokes }, () => ({ v: 0, was: false }));
-    first.forEach((i) => loading.add(i));
     turnUp(true);
     await trial(my);
     if (dead || my !== gen) return;
@@ -1237,7 +1249,6 @@ export function createWorld(o: WorldOptions): World {
         seen = -20;
         avg = 16;
         size();
-        emit("quality", { level, step: sharp.step, reason: "frames" });
       }
     }
   }
@@ -1280,7 +1291,6 @@ export function createWorld(o: WorldOptions): World {
     const turn = rested > 350 && !still ? sharp.fall() : sharp.frame(raw, still && G.zoom === goal && built, (zoomOf(sharp.step + 1) / goal) ** 2);
     if (!turn) return;
     if (turn < 0) most = sharp.top;
-    emit("quality", { level, step: sharp.step, reason: turn < 0 ? "frames" : "room" });
   }
   /** not before everything in the first picture is there: boot() gives it its size last */
   const drawable = () => !dead && road && far && G.lv && !G.gl.isContextLost();
@@ -1493,7 +1503,12 @@ export function createWorld(o: WorldOptions): World {
     start();
   });
   cover.observe(document.documentElement, { attributes: true, attributeFilter: ["data-covered"] });
-  listen(document, "visibilitychange", () => (document.hidden ? stop() : start()));
+  listen(document, "visibilitychange", () => {
+    if (document.hidden) return stop();
+    // also behind a wall, where nothing is drawn
+    sound.hush(false);
+    start();
+  });
   listen(o.canvas, "webglcontextlost", (e: Event) => {
     e.preventDefault();
     stop();
@@ -1512,16 +1527,18 @@ export function createWorld(o: WorldOptions): World {
     emit("back");
     run();
   });
-  const run = () =>
-    boot().catch((e) => {
-      if (!dead) {
-        stop();
-        emit("lost", { reason: String(e?.message ?? e) });
-      }
+  const run = () => {
+    const job = boot(),
+      my = gen;
+    job.catch((e) => {
+      // an earlier start that fails late says nothing about this one
+      if (dead || my !== gen) return;
+      stop();
+      emit("lost", { reason: String(e?.message ?? e) });
     });
+  };
   queueMicrotask(run);
   const api: World = {
-    stops: STOPS,
     setPath(p) {
       const cut = p !== target;
       target = clamp(p, 0, STOPS.length - 1);

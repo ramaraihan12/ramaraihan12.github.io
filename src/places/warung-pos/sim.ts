@@ -73,7 +73,9 @@ export function create(): Sim<WarungState> {
         const had = s.trip;
         s.trip = null;
         tell(
-          had
+          had?.again
+            ? "The line dropped, but the shop had that batch already. Nothing is lost and nothing counts twice."
+            : had
             ? `The line dropped mid-sync. ${had.phase === "back" ? "The shop has the batch but the till never heard back, so it" : "The batch"} stays on the device.`
             : "No internet. The till keeps selling and saves each sale on this device.",
         );

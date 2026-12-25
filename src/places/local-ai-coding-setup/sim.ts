@@ -99,7 +99,7 @@ export const create = (seed = 1) =>
             line = "You allowed it, so the push goes out.";
             k.after(0.8, () => {
               push.result = "sent";
-              line = "The push reached GitHub. The next one will ask again.";
+              if (!s.gate && s.internet.on) line = "The push reached GitHub. The next one will ask again.";
             });
           } else {
             push.result = "no internet";

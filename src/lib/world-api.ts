@@ -16,14 +16,13 @@ export type WorldOptions = {
 export interface World {
   /** 0 is the gate, i is stop i, and fractions are on the way between two. */
   setPath(pos: number): void;
-  readonly stops: readonly PlaceId[];
   setAmbient(o: { sound?: boolean; power?: boolean }): void;
   /** Lights the houses on the hill by similarity. null is an ordinary evening. */
   ask(scores: number[] | null): void;
   resize(): void;
   dispose(): void;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each event has its own payload
-  on(type: "ready" | "pick" | "quality" | "lost" | "back", fn: (e: any) => void): () => void;
+  on(type: "ready" | "pick" | "lost" | "back", fn: (e: any) => void): () => void;
 }
 
 export type CreateWorld = (o: WorldOptions) => World;

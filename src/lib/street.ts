@@ -211,6 +211,7 @@ function pose(leg: Leg, at: number) {
     wall.style.opacity = e ? clamp(1.5 - e * 1.55).toFixed(3) : "";
     return;
   }
+  wall.style.opacity = "";
   // Both turn slowest while they can be read, and both pass the same way: down the street.
   const t = e ** 1.9;
   const w = window.innerWidth;
@@ -304,8 +305,6 @@ export function goTo(id: string, how: "walk" | "cut" = "walk"): boolean {
   return true;
 }
 
-export const goToPlace = (place: PlaceId) => goTo(place);
-
 export function startStreet() {
   const stopping = new AbortController();
   const on = { signal: stopping.signal, passive: true } as const;
@@ -324,16 +323,16 @@ export function startStreet() {
   const again = () => {
     cancelAnimationFrame(queued);
     queued = requestAnimationFrame(() => {
-      const at = legs.find((_, i) => y < (legs[i + 1]?.from ?? Infinity));
+      const at = legs.find((l, i) => !legs[i + 1] || y < (l.leave + legs[i + 1].here) / 2);
       const into = at ? (y - at.here) / Math.max(1, at.leave - at.here) : 0;
       const [was, wide] = [portrait, vh];
       measure();
       // Turning the phone rebuilds every section, so go back to the same place in the new layout.
       if (at && (was !== portrait || wide !== vh)) {
         const now = legs.find((l) => l.id === at.id);
-        if (now && Number.isFinite(now.leave) && Number.isFinite(into) && y > 0) {
-          window.scrollTo({ top: now.here + (now.leave - now.here) * clamp(into), behavior: "instant" });
-        }
+        // The last wall is never left.
+        const room = now && Number.isFinite(now.leave) ? now.leave - now.here : 0;
+        if (now && y > 0) window.scrollTo({ top: now.here + room * clamp(into), behavior: "instant" });
       }
     });
   };

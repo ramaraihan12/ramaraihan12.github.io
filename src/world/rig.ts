@@ -696,8 +696,6 @@ export class Person extends Part {
             [k === "L" ? -0.6 : 0.6, 0.35, -0.9],
             hang,
           );
-        /** cm short, for the tests */
-        this.short[k] = a.goal && a.u >= 1 ? V.len(V.sub(lim.h, a.goal)) * 100 : 0;
         this.bone(i, lim.a, J["shoulder" + k], S);
         this.bone(i + 1, lim.b, J["elbow" + k], lim.e);
         const hR = blend(planted ? I3 : cR, lim.b, clamp(a.w * 0.85 + (free ? 0.8 : 0)));
@@ -759,8 +757,6 @@ export class Person extends Part {
   private fired = false;
   private eyes: V3 | (() => V3) | null | undefined;
   private rnd0 = Math.random() * 6;
-  /** how far each hand ended from what it was sent to, in cm */
-  short: Record<Side, number> = { L: 0, R: 0 };
   private swing: Record<Side, number> = { L: 0, R: 0 };
   /** how clear of the chest the elbows are in the bake: folded arms may stay folded */
   private free: Record<Side, number> = { L: 1, R: 1 };

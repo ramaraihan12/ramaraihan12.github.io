@@ -50,6 +50,10 @@
     pointer-events: auto;
     text-shadow: 0 1px 10px rgb(6 8 12 / 0.65);
   }
+  /* You've walked past them. */
+  .gate[data-away] .wall-in > * {
+    pointer-events: none;
+  }
   .gate-name {
     font-size: var(--small);
     white-space: nowrap;

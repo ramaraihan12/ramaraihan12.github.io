@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { stops } from "@/places/paint";
 import { loadSim, setHere, setLive, simNow } from "@/lib/live";
-import { goToPlace, onWalk, PORTRAIT, REDUCED, sync } from "@/lib/street";
+import { goTo, onWalk, PORTRAIT, REDUCED, sync } from "@/lib/street";
 import { loadWorld, type World } from "@/lib/world-api";
 
 type Props = {
@@ -75,7 +75,7 @@ export function Scene({ children }: Props) {
           world.on("lost", lost),
           // the graphics card can take its time to give the picture back: a phone that was put away, say
           world.on("back", steer),
-          world.on("pick", (e: { place: string }) => goToPlace(e.place === "gate" ? "top" : e.place)),
+          world.on("pick", (e: { place: string }) => goTo(e.place)),
         );
         steer();
         const sized = new ResizeObserver(() => world?.resize());

@@ -118,7 +118,6 @@ export class Gfx {
   zoom = 1;
   /** draw everything but the canvas itself: WebKit loses a canvas that gets its size after it has shown something */
   blind = false;
-  ms = 0;
   private an: any;
   private fmt!: number;
   frameNo = 0;
@@ -568,13 +567,13 @@ export class Gfx {
     tri();
   }
 }
-/** many small boxes or tubes in one call */
 /** twice the room, for a row of places busier than expected */
 const grown = (d: Float32Array) => {
   const n = new Float32Array(d.length * 2);
   n.set(d);
   return n;
 };
+/** many small boxes or tubes in one call */
 export class Batch {
   d: Float32Array;
   n = 0;

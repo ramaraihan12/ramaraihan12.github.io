@@ -112,7 +112,7 @@
   height: 4px;
   background: linear-gradient(90deg, var(--accent) calc(var(--score) * 100%), color-mix(in srgb, var(--ink) 24%, transparent) 0);
 }
-.sources li:target {
+.sources li:is(:target, :focus) {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .source-head {
