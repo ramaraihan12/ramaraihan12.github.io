@@ -113,6 +113,8 @@ def reset(spp=512):
     pr.get_devices()
     for d in pr.devices:
         d.use = d.type == "OPTIX"
+    if not any(d.use for d in pr.devices):
+        print("No OptiX card (a laptop may switch it off on battery). The processor is slow and leaves dark edges on the letters at the gate.")
     sc.cycles.device = "GPU"
     sc.cycles.samples = spp
     sc.cycles.max_bounces = 5
