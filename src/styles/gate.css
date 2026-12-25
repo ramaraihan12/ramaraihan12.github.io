@@ -139,6 +139,14 @@
     color: var(--accent);
   }
 }
+/* A finger can't hover to find out that they're links. */
+@media (hover: none) {
+  .names a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
 .work .work-upstream {
   margin-top: 1.9rem;
   font-size: 1.1875rem;
