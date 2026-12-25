@@ -180,7 +180,7 @@ export const notFoundCopy = {
 /** Printed to the browser console for anyone who opens it. One entry per line. */
 export const consoleGreeting = [
   "Hi. If you're reading this, you probably build things too.",
-  "Everything here is static: real embeddings in one JSON file, and a street that runs in your browser.",
+  "Everything here is static: an embedding model's real scores in two JSON files, and a street that runs in your browser.",
   "The answer about me isn't generated. I wrote it.",
   `Source: ${site.source}`,
   "Say hi back: type rama.hello()",

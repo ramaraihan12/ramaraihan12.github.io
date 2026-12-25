@@ -282,7 +282,8 @@ function scrollFor(el: Element, leg: Leg) {
 }
 
 export function goTo(id: string, how: "walk" | "cut" = "walk"): boolean {
-  const el = document.getElementById(id);
+  // On the site before this one a project was at #project-warung-pos.
+  const el = document.getElementById(id.replace(/^project-(?!clipper$)/, ""));
   const leg = el && legOf(el);
   if (!el || !leg) return false;
   // Transforms would throw the measuring off.

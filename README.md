@@ -20,7 +20,7 @@ My personal site. I'm a full-stack developer building AI apps, and the site is a
 - On a wide screen the camera walks along the street and each wall comes up beside it. On a phone the pictures and the walls take turns and move with the page like any other content.
 - Every wall is normal HTML underneath: headings, links, buttons and a status line that screen readers hear. With reduced motion the camera cuts instead of walking. Without WebGL everything still works over a still picture. Without JavaScript you can still read every project and follow every link, but the simulations, the question picker and the game don't run.
 - The bar at the bottom has the street directory, the sound (off until you ask for it, and made in the browser, not recorded), and the main switch, which cuts the power of the whole street.
-- Most words live in `src/content/`: `copy.ts` has the headings and buttons, `projects.ts` and `stack.ts` the lists, `street.ts` the line painted under each name. What a simulation says is in its `sim.ts`, and the signs inside the scene are in `scripts/world/places/`. Counts are read from the data, so a heading can't say "eight" when there are nine.
+- Most words live in `src/content/`: `copy.ts` has the headings and buttons, `projects.ts` and `stack.ts` the lists, `street.ts` the line painted under each name. What a simulation says is in its `sim.ts`, and the signs inside the scene are in `scripts/world/places/`, or in `view.ts` for the few that can go dark. Counts are read from the data, so a heading can't say "eight" when there are nine.
 
 ### The engine
 
@@ -72,7 +72,7 @@ python scripts/world/bake.py warung-pos --fast   # noisy, for trying things
 python scripts/world/bake.py warung-pos          # the real one
 ```
 
-If a building or a lamp changed, bake `edges` and then `road` too, so the pavement and the road pick up its light. Then, with `npm run dev` running, take the pictures again:
+If a building or a lamp changed, bake `edges` and then `road` too, so the pavement and the road pick up its light. The hill, the sky and the wet asphalt have scripts of their own: `far.py`, `sky.py` and `ground.py`. Then, with `npm run dev` running, take the pictures again:
 
 ```bash
 python scripts/world/distant.py http://localhost:3000   # the places seen from far away
@@ -89,7 +89,7 @@ python scripts/world/card.py http://localhost:3000      # the link preview card
 3. The rules in `src/places/<name>/sim.ts`, listed in `src/places/index.ts`.
 4. The building in `scripts/world/places/`, and what moves in `src/places/<name>/view.ts`, listed in `src/world/views.ts`. The top of `scripts/world/bake.py` has the steps.
 
-The build stops if a project is missing from the street.
+The build stops if a project is missing from the street. The street is as long as 18 projects need: `RONDA` and `END` in `scripts/world/layout.py`, `END` in `src/world/layout.ts`, `U` and `CELL` in `scripts/world/distant.py` and the list in `src/world/cards.ts` grow with it.
 
 ## Update the notes
 
@@ -102,6 +102,8 @@ uv run scripts/embed_closer.py
 ```
 
 `embed_notes.py` rewrites `src/content/retrieval.json` and prints the new top five. If they change, update the answer in `src/content/story.ts` so its citations still match. `embed_closer.py` rewrites `src/content/closer.json`, which the game and the "Ask me something else" picker both use.
+
+The hill has 51 houses, one per note. With another number of notes, change the 51 in `scripts/world/far.py` and `src/world/index.ts` too, and run `far.py`.
 
 ## Checks
 

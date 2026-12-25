@@ -44,7 +44,6 @@ export function Ronda() {
       <div className="band about">
         <picture className="about-photo">
           <source media="(min-width: 40rem)" srcSet="/images/rama.webp" width={640} height={853} />
-          { }
           <img src="/images/rama-avatar.webp" alt={aboutCopy.photoAlt} width={256} height={256} loading="lazy" decoding="async" />
         </picture>
         <div>
