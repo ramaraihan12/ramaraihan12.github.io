@@ -201,8 +201,9 @@
   .names a {
     display: block;
     padding-block: 0.7rem 0.45rem;
-    padding-left: 1.45rem;
-    text-indent: -1.45rem;
+    /* the dab and the space behind it */
+    padding-left: 1.1em;
+    text-indent: -1.1em;
     font-size: 1.0625rem;
     line-height: 1.2;
     overflow-wrap: anywhere;

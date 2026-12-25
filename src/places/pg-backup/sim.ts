@@ -132,7 +132,7 @@ export const create = (seed = 1) =>
 
     return {
       start() {
-        line = "A backup is stored in the bucket. It hasn't been restored yet, so nobody knows if it works.";
+        line = "The newest backup is in the bucket. It hasn't been restored yet, so nobody knows if it works.";
         return { t: 0, backups: [make(1, "bucket")], drill: null };
       },
       actions: (s) => [

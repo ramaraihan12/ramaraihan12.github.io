@@ -11,7 +11,7 @@ export const view: ViewModule = {
     at: [0.5, 87.2, 2.95],
     w: 8.6,
     h: 6.6,
-    phone: { eye: [1.7, 77.2, 1.5], at: [1.0, 87.2, 2.85], w: 8.6, h: 6.6 },
+    phone: { eye: [1.7, 77.2, 1.5], at: [0.7, 87.2, 2.85], w: 8.6, h: 6.6 },
   },
   tint: { A: [2.6, 1.42, 0.55], B: [0, 0, 0] },
   create(c: Ctx): PlaceView {

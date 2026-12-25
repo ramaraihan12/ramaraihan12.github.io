@@ -192,6 +192,9 @@
   color: #0d5c3f;
   font-weight: 800;
 }
+.bar :focus-visible {
+  outline-offset: -3px;
+}
 .board :focus-visible {
   outline-color: #ffc53a;
 }

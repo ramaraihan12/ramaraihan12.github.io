@@ -209,7 +209,7 @@ html:not(.js) .bad {
 
 @media (max-aspect-ratio: 1/1), (max-width: 40rem) {
   .stop-line {
-    margin-top: 0.1rem;
+    margin-top: 0.3rem;
     font-size: 1.0625rem;
   }
   .cut-band .stop-head {
