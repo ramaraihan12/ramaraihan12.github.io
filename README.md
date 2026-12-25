@@ -2,83 +2,50 @@
 
 Live at **https://ramaraihan.is-a.dev**
 
-My personal site. It answers one question, "Who is Rama Raihan?", the way a RAG app would. As you scroll, the question gets tokenized, turned into an embedding, matched against short notes I wrote about myself, and answered with citations. Along the way there's a small game, my stack, and the things I've built, and a thread of wax runs down the left side from the map to the answer. It's drawn like batik, in indigo and turmeric, and some of the patterns are made from the real data.
+[![The start of the street: my name in neon tubes on a gate, with wet asphalt and lit shops behind it](docs/gate.webp)](https://ramaraihan.is-a.dev)
 
-<p>
-  <img src="docs/scroll.gif" alt="Scrolling through the page: the question over Merbabu under a sky with a few flower-shaped stars, the question cut into seven tokens, the kawung cloth of its 1,024 numbers, the map of 51 notes with lines to the five closest, the game, the tools cloth with the thread's bead down the left edge, the work cards, and the sun filling the screen for the answer" width="640" />
-</p>
+My personal site. I'm a full-stack developer building AI apps, and the site is a street in Salatiga on a rainy evening, drawn in 3D as you scroll. Every project I list has its own place on it: a till in a small shop, a coffee bean counter, a giant letter box, an evening class. In most of them you can make something go wrong, like cutting the internet at the till or opening a pull request that makes an AI app worse, and watch what the project does about it. At the end is the pos ronda, the night-watch post, with a few words about me and how to reach me.
 
-<p>
-  <img src="docs/embed.png" alt="The embed step breaking up: the question's 1,024 numbers as a kawung cloth, a turmeric or brown petal for each number, the cloth coming apart and its flowers flying off to where the notes sit" width="420" />
-  <img src="docs/retrieve.png" alt="The retrieve step on desktop: 51 notes as dots on a faint batik ground, dotted lines from the question to the five closest, and their cards with similarity scores" width="420" />
-</p>
-<p>
-  <img src="docs/play.png" alt="Closer after a wrong call ends a run of eight: the streak, the cloth woven from the right calls, one motif each, the last two notes with their real scores and the closer one stamped like a batik cap, and the Play again, Save the cloth and Skip to the answer buttons" width="420" />
-  <img src="docs/work-ai.png" alt="The invoice-flow panel on the work rail, hovered, so its screenshot sits over the postcard in its own colors, with its five-step request pipeline below" width="420" />
-</p>
-<p>
-  <img src="docs/answer.png" alt="The answer in turmeric yellow, with my photo dyed indigo and turmeric in a parang frame, the first citation mark set in the text and small rings from the other notes still flying toward theirs" width="420" />
-  <img src="docs/mobile.png" alt="The work section on a phone: the docs-rag-assistant card of the swipe deck with its postcard and pipeline, the next card showing at the right edge, a 01 / 12 counter with arrow buttons under it, and the thread down the left edge" width="140" />
-</p>
-
-<details>
-<summary>More screenshots</summary>
-<p>
-  <img src="docs/hero.png" alt="The opening on desktop: Who is Rama Raihan? in large type, the sun over Merbabu at dawn with Merapi smoking behind it, and a few flower-shaped stars still out in the sky" width="420" />
-  <img src="docs/tokens.png" alt="The tokens step: the question cut into seven chips, the dotted cuts of the canting pen between R and ama and between Rai and han, and each chip's token ID counting up underneath" width="420" />
-</p>
-<p>
-  <img src="docs/tools.png" alt="The tools section as a cap sampler: a cloth with a band of batik for each group, llms, frontend and backend, the tool names pressed on like cap stamps with the last ones still waiting, and the thread's bead at the left edge" width="420" />
-  <img src="docs/work-web.png" alt="The warung-pos panel in the web and infra group, hovered, showing a screenshot of the till working offline" width="420" />
-</p>
-<p>
-  <img src="docs/contact.png" alt="The contact section by day: the question picker with &quot;What has he built with AI?&quot; chosen and its three closest notes with their scores, and below it Merbabu in a blue morning sky with a layangan flying" width="420" />
-</p>
-</details>
+![warung-pos with the internet cut: three sales are waiting on the till, and the counter for the shop's books still says 0](docs/warung-pos-offline.webp)
 
 ## What's real and what isn't
 
-- The token IDs come from the embedding model's own tokenizer (`Qwen/Qwen3-Embedding-0.6B` on Hugging Face). Neither of my names is in its vocabulary, so both get split in two.
-- The numbers, the scores and the map come from `qwen3-embedding:0.6b`, run on my laptop through Ollama. `scripts/embed_notes.py` embeds the 51 notes in `scripts/notes.json`, ranks them by cosine similarity, and squashes everything to 2D with PCA. The page reads the result from `src/content/retrieval.json`.
-- The kawung cloth is the question's whole embedding, saved in the same file as `queryVector`. Each of the 1,024 numbers is one petal: the bigger the number, the more dye, turmeric if it's positive and soga brown if it's negative. The grid has a few more slots than that, and those stay bare wax.
-- The map is a PCA squash of 1,024 dimensions into 2, so dots that look close may not be close in meaning. The ranking uses all 1,024.
-- Each note gets a one-line header with my name before it's embedded. Without it, notes like "I deploy my own apps..." don't say whose they are, and they lose to random stack notes.
-- When I added notes for the newer projects, I embedded all 51 again, so every score and dot on the page comes from one run.
-- Closer shows one question and two of my notes, and you pick the one the model scores closer. Both scores are real cosine similarities from the same model. `scripts/embed_closer.py` embeds ten questions, scores my notes against each one, and writes the result to `src/content/closer.json`. In `src/components/game/rounds.ts` the gap between the two scores shrinks as your streak grows, the early pairs turn on the question itself rather than on notes the model scores high for almost anything, and in the late ones the closer note is one of its best matches. Some pairs are traps where the lower note shares a word with the question. The model goes by meaning, so the shared word doesn't save it. The question changes every three pairs, and one wrong call ends the run. When it does, "Save the cloth" turns the cloth you wove into a PNG, drawn in the browser when you press it (on a phone it can open the share sheet).
-- The answer at the end is not generated. I wrote it from the five notes that came back.
-- The questions under "Ask me something else" were embedded ahead of time, the same ones Closer uses, and scored against the 51 notes. Picking one lists its three closest notes with those real scores. Nothing is sent anywhere.
-- The sky at the bottom follows the real time in Salatiga. By day a layangan, a paper kite, flies over Merbabu. After dark it lies on the hill.
-- All the art is drawn in code, as SVG and canvas. No image generators. The only image files are my photo and the project screenshots, taken from each repo's docs.
+- The places are small simulations. They follow the rules of the real project, but nothing on the page talks to the real one. The links on each wall go to the real project.
+- The question at the pos ronda, "Who is Rama Raihan?", is answered from notes. The token IDs come from the embedding model's own tokenizer (`Qwen/Qwen3-Embedding-0.6B` on Hugging Face). Neither of my names is in its vocabulary, so both get split in two.
+- The scores come from `qwen3-embedding:0.6b`, run on my laptop through Ollama. `scripts/embed_notes.py` embeds the 51 notes in `scripts/notes.json` and ranks them by cosine similarity. Each note gets a one-line header with my name before it's embedded. Without it, notes like "I deploy my own apps..." don't say whose they are, and they lose to random stack notes.
+- The answer itself is not generated. I wrote it from the five notes that came back.
+- The questions under "Ask me something else" were embedded ahead of time and scored against the same 51 notes. Each note is a house on the hill behind the post, and when you pick a question, the houses that match put their lights on. Nothing you pick is sent anywhere.
+- Closer is a small game: one question, two of my notes, and you pick the one the model scores closer. Both scores are real. Some pairs are traps where the lower note shares a word with the question.
 
 ## How it works
 
-- One page, exported to plain HTML, CSS and JS at build time (`output: "export"`). No server, no database, nothing fetched at runtime.
-- The header is the pipeline: `query → tokens → embed → retrieve → play → tools → work → answer`. It lights up the stage you're at, and clicking one scrolls to it, including stages inside a pinned scene. The arrows between the stages work like a wire: the ones behind you are inked and the next one fills as you scroll through the stage you're in. On a phone it shows only the current stage, and the progress bar has a tick where each stage starts.
-- The scenes are GSAP ScrollTrigger timelines scrubbed by the scroll position, with Lenis for smooth scrolling. They live in `src/components/scenes/`: `opening` is the question, tokens, cloth and map in one pinned scene, `middle` has the tools cloth and the work section, and `closing` has the answer, the "ask me something else" picker and the sky. The game and the thread have their own folders.
-- The art kit is in `src/components/art/`: the batik patterns (kawung, parang, truntum), Merbabu and Merapi, the sky by the hour, the layangan, the kawung cloth, a postcard per project, the photo frame, the duotone filter, the cap stamps, and the helpers that draw paths by hand from a seeded random. It's all decoration and hidden from screen readers. The meaning stays in the text.
-- The landscape is drawn at build time, so its shapes ship as SVG markup, not JavaScript. The map and the cloth are canvases that only redraw while their scene is on screen.
-- In the tokens step a canting, the pen that draws wax, cuts the question where the tokenizer cut it, and the ids count up. When the cloth is done it comes apart and its flowers fly out to the notes on the map. At the answer, five rings fly from the notes into the citations, and a citation and its source light each other up when you hover or focus either.
-- The tools section is a cap sampler: a scrap of cloth with a band of batik for each group, and the tool names pressed on like cap stamps as you scroll.
-- Work is a sideways rail of project panels on a wide screen. On a phone it's a swipe deck: CSS scroll snapping, one card at a time, a counter like 01 / 12 and two arrow buttons. A small script only keeps the counter and the buttons in step. Each card's art is built when you get near it, and turning the phone keeps the project you were reading.
-- The thread is called Benang, Indonesian for thread. The query dot leaves the map as a drip of wax dots that set into a thread down the left margin, and the dot rides it past the game, the tools and the work, then lands as the seed of the answer. Its code, and the one GSAP plugin it needs, load once the scenes are up, and it reads positions when the page is measured, not on every scroll frame. With reduced motion, or on a screen too short to pin, the thread is drawn whole with no dot.
-- The token chips can be picked up and thrown while the question is in pieces, and a small spring pulls them back. On a phone, a vertical swipe still scrolls the page.
-- The game is its own chunk. It's fetched when its section is a screen away and only runs when you press Play.
-- The extras: achievement toasts (each one shows once), batik mode with the Konami code or seven quick taps on my name, a note in the browser console that answers `rama.hello()`, and a tab title that reads "paused at <stage>" while the tab is hidden. Only their listeners load with the page. The toast and the dye load the first time they're needed.
-- My email address is a copy button. In the contact section a cap stamp saying copied is pressed next to it.
-- The 404 page is a blank cloth. Draw on it in wax, press Dip, and the dye takes everywhere except under the wax. It loads on that page only, so the home page doesn't carry it.
-- Every scene is a normal document underneath. A small inline script adds a `scrolly` class to `<html>` before first paint when motion is allowed, and the pinned layouts hang off that class. With reduced motion, or if the scripts fail to load, you get the same content top to bottom without the animation. A slow phone isn't counted as a failure, so it keeps the animated layout and waits for the scripts.
-- A link to `/#work` or `/#contact` lands where the nav would, a reload puts you back where you were, and turning the phone keeps your place. That logic is in `src/lib/`: `scroll.ts` has the engine and the media queries, `stage.ts` tracks the stage and places you on load, and `keep-place.ts` handles rotating and resizing.
-- The words live in `src/content/`: `copy.ts` has the headings, buttons, toasts and the console note, `story.ts` has the stages, the intro and the answer, and then there's `projects.ts` and `stack.ts`. The words only one part uses, like the game, the 404 page and the swipe deck, sit next to that part. Counts are read from the data, so a heading can't say "eight" when there are nine. Adding a project means adding one object to `projects.ts`.
-- The styles are split by area in `src/styles/`, one file per part of the page. `globals.css` imports them in page order, which is also the cascade order.
-- The Open Graph card is drawn with `next/og` at build time and saved as `og.png`: the question over Merbabu, with a turmeric sun. It's a route handler rather than `opengraph-image.tsx`, because the static export writes that one out without a file extension and GitHub Pages would serve it as a download.
+- One page, exported to plain HTML, CSS and JS at build time (`output: "export"`). No server and no database. The scene fetches its files from the same site, and the full version of a place only when you get near it.
+- Each project has a folder in `src/places/`. `sim.ts` holds the rules as plain logic, with no DOM and no WebGL. `view.ts` shows that state in the scene. The buttons and the text on the wall read the same `sim.ts`.
+- On a wide screen the camera walks along the street and each wall comes up beside it. On a phone the pictures and the walls take turns and move with the page like any other content.
+- Every wall is normal HTML underneath: headings, links, buttons and a status line that screen readers hear. With reduced motion the camera cuts instead of walking. Without WebGL everything still works over a still picture. Without JavaScript you can still read every project and follow every link, but the simulations, the question picker and the game don't run.
+- The bar at the bottom has the street directory, the sound (off until you ask for it, and made in the browser, not recorded), and the main switch, which cuts the power of the whole street.
+- Most words live in `src/content/`: `copy.ts` has the headings and buttons, `projects.ts` and `stack.ts` the lists, `street.ts` the line painted under each name. What a simulation says is in its `sim.ts`, and the signs inside the scene are in `scripts/world/places/`, or in `view.ts` for the few that can go dark. Counts are read from the data, so a heading can't say "eight" when there are nine.
+
+### The engine
+
+- `src/world/` is WebGL2 written by hand, with no 3D library. It draws the places, people, rain, wet reflections, neon tubes and wires in one canvas. `gfx.ts` talks to the graphics card, `shaders.ts` has the shaders, and `index.ts` runs the street.
+- It measures its own frames. When a device can't keep up, it draws at a lower resolution. When the camera stands still and the graphics card has time to spare, it steps up toward the screen's own resolution (`sharp.ts`).
+- The people have a small skeleton and move toward goals: a hand reaches for a thing, and they step closer if it's too far. That's in `rig.ts`.
+- A place you haven't come near is a picture of itself on a coarse relief, and all of those share one texture. The real place loads as you get close and fades in over it.
+
+### The assets
+
+- There are no model files. `scripts/world/` builds every place in Python: walls, shelves and signs as geometry, people and cats from distance fields, and posters and labels with Pillow.
+- Blender runs as a Python module and path-traces the light into textures, once for each group of lamps. That way a group can go out in the browser and take its light with it.
+- The results are small meshes (`.geo`, gzipped) and WebP textures in `public/world/`, about 9 MB for the whole street. Phones get smaller textures.
+- The Open Graph card, `public/og.png`, is a picture of the real gate, taken by `scripts/world/card.py`. The title in it doesn't follow the site by itself, so take it again when the title changes.
 
 ## Stack
 
-- Next.js 16 (App Router), React 19, TypeScript
-- Tailwind CSS 4
-- GSAP 3 with ScrollTrigger, MotionPathPlugin (only for the thread) and `@gsap/react`, and Lenis. No other GSAP plugins: the chip drag is a small spring written by hand.
-- `next/font` with Anybody (its width axis is animated in a few places), Schibsted Grotesk and Martian Mono
-- Python, Ollama and Hugging Face `tokenizers` for the retrieval and game data, only at authoring time
+- Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
+- WebGL2, no 3D library
+- Overpass, through `next/font`
+- Python and Blender (`bpy`) for the scene, Ollama for the scores, both only at authoring time
 
 ## Run it
 
@@ -89,16 +56,44 @@ npm ci
 npm run dev
 ```
 
-Then open http://localhost:3000.
-
-To check the real output, build it and serve the `out/` folder:
+Then open http://localhost:3000. To check the real output, build it and serve the `out/` folder:
 
 ```bash
 npm run build
 npx serve@14 out
 ```
 
-No env vars. The public URL used for the canonical link, Open Graph tags and sitemap is in `src/content/site.ts`.
+The site needs no env vars. The public URL used for the canonical link, Open Graph tags and sitemap is in `src/content/site.ts`.
+
+## Change a place
+
+The rules and the movement are TypeScript, so a reload is enough. The building, the lamps and the people's bodies are baked. You need Python 3.11:
+
+```bash
+pip install "bpy==4.5.*" numpy pillow scikit-image playwright
+playwright install chromium
+python scripts/world/bake.py warung-pos --fast   # noisy, for trying things
+python scripts/world/bake.py warung-pos          # the real one
+```
+
+If a building or a lamp changed, bake `edges` and then `road` too, so the pavement and the road pick up its light. The hill, the sky and the wet asphalt have scripts of their own: `far.py`, `sky.py` and `ground.py`. Then, with `npm run dev` running, take the pictures again:
+
+```bash
+python scripts/world/distant.py http://localhost:3000   # the places seen from far away
+python scripts/world/stills.py http://localhost:3000    # the opening picture
+python scripts/world/card.py http://localhost:3000      # the link preview card
+```
+
+`distant.py` and `stills.py` need the dev server, or a build made with `NEXT_PUBLIC_DBG=1`, because they steer the camera through a hook that a normal build leaves out. I run all of this on Windows. `distant.py` and `card.py` ask Chromium for Direct3D 11, so that flag has to change on another system.
+
+## Add a project
+
+1. The write-up in `src/content/projects.ts`, and the name and line for its wall in `src/content/street.ts`.
+2. Its spot in the order and its colors in `src/places/paint.ts`, and the same order in `scripts/world/layout.py`. The three marked "Start here" are in `paint.ts` too.
+3. The rules in `src/places/<name>/sim.ts`, listed in `src/places/index.ts`.
+4. The building in `scripts/world/places/`, and what moves in `src/places/<name>/view.ts`, listed in `src/world/views.ts`. The top of `scripts/world/bake.py` has the steps.
+
+The build stops if a project is missing from the street. The street is as long as 18 projects need: `RONDA` and `END` in `scripts/world/layout.py`, `END` in `src/world/layout.ts`, `U` and `CELL` in `scripts/world/distant.py` and the list in `src/world/cards.ts` grow with it.
 
 ## Update the notes
 
@@ -110,9 +105,9 @@ uv run scripts/embed_notes.py
 uv run scripts/embed_closer.py
 ```
 
-`embed_notes.py` rewrites `src/content/retrieval.json`: the tokens, the scores, the map, and the question's whole vector (`queryVector`) that the cloth is drawn from. It prints the new top five. If they change, update the answer in `src/content/story.ts` so its citations still match. The counts on the page follow the new data by themselves.
+`embed_notes.py` rewrites `src/content/retrieval.json` and prints the new top five. If they change, update the answer in `src/content/story.ts` so its citations still match. `embed_closer.py` rewrites `src/content/closer.json`, which the game and the "Ask me something else" picker both use.
 
-`embed_closer.py` rewrites `src/content/closer.json`, the questions and scores Closer deals its pairs from. It prints each question's top five, so you can check that a person would pick the same notes. The "ask me something else" picker lists the same ten questions with their closest three notes, so it needs no step of its own.
+The hill has 51 houses, one per note. With another number of notes, change the 51 in `scripts/world/far.py` and `src/world/index.ts` too, and run `far.py`.
 
 ## Checks
 
@@ -120,11 +115,13 @@ uv run scripts/embed_closer.py
 npm run lint && npm run build
 ```
 
-There's no test suite, it's a static page. The build type-checks everything, and CI runs the same two commands on every push and pull request. `npx tsc --noEmit` runs the same type check without a build. The sky has a small check of its own, for its colors through the day, and so do Closer's rules, which deal a few thousand runs and print one to read through:
+The rules of the places and of the game have checks of their own, and so does the part that decides when to draw sharper. CI runs all of it on every push to `main` and every pull request:
 
 ```bash
-npx tsx src/components/art/sky.check.ts
-npx tsx src/components/game/rounds.check.ts
+npx tsx src/places/sims.check.ts
+npx tsx src/places/warung-pos/sim.check.ts
+npx tsx src/components/closer/rounds.check.ts
+npx tsx src/world/sharp.check.ts
 ```
 
 ## Deploy
@@ -133,12 +130,9 @@ npx tsx src/components/game/rounds.check.ts
 
 ## Notes
 
-- The two main colors are nila and kunyit, indigo and turmeric, both natural dyes used in Javanese batik. Indigo is the page, turmeric is your query: the dot, the lines it draws, and the answer it fills the screen with. The art adds soga brown, mori (the plain cotton) and malam (the wax, darker than the page).
-- Everything that moves has a reduced-motion version with the same content: the thread is drawn whole and the pinned scenes lay out as plain sections.
 - No CMS on purpose. The content changes a few times a year, and a TypeScript file is easier to review than a dashboard.
 - The project list is hand-written, not pulled from the GitHub API. Repo descriptions are often too short to explain what a project does.
-- Next I'd like a Bahasa Indonesia version of the page.
 
 ## License
 
-The code is MIT, so take whatever helps. My photo and the written content (bio, notes and project write-ups) aren't covered by it, so please don't reuse those.
+The code is MIT, so take whatever helps. My photo and the written content (bio, notes and project write-ups) aren't covered by it, so please don't reuse those. The font in `scripts/world/fonts` is Overpass, under the SIL Open Font License.

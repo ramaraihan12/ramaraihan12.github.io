@@ -1,6 +1,6 @@
 export const site = {
   name: "Rama Raihan",
-  role: "Full-stack developer",
+  role: "Full-stack developer building AI apps",
   location: "Salatiga, Indonesia",
   timeZone: "Asia/Jakarta",
   email: "ramaraihan97@gmail.com",

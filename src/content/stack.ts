@@ -1,6 +1,5 @@
 export type StackGroup = {
   name: string;
-  /** Written like a tool name an agent would call. */
   key: string;
   items: string[];
   note: string;
@@ -28,7 +27,7 @@ export const stack: StackGroup[] = [
     name: "Frontend",
     key: "frontend",
     items: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Vite"],
-    note: "Most of my apps run on Next.js. I write everything in TypeScript now.",
+    note: "I usually reach for Next.js for web apps. My frontend code is all TypeScript now.",
   },
   {
     name: "Backend",

@@ -1,160 +1,153 @@
-/* The page itself, and the type and small parts every section shares. */
-
-@utility container-page {
-  width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding-inline: 1rem;
-
-  @media (width >= 40rem) {
-    padding-inline: 2rem;
-  }
+:root {
+  /*
+    How tall the picture is on a phone: half the screen, or less on a short one, so a place's name and
+    its first buttons always fit under it. In svh, so it holds still while a toolbar slides away.
+  */
+  --band: clamp(11rem, 100svh - 22.5rem, 48svh);
+  --bar-h: 3.25rem;
+  --bar: calc(var(--bar-h) + env(safe-area-inset-bottom));
+  --wall-w: clamp(25rem, 36vw, 42rem);
+  --wall-wide: clamp(28rem, 45vw, 52rem);
+  --road: #1b2027;
+  --chalk: #f1ecdc;
+  --kerb-red: #c32a1e;
+  --kerb-white: #e9e4d5;
+  color-scheme: dark;
 }
 
 @layer base {
-  html {
-    background-color: var(--nila);
-    color-scheme: dark;
-    -webkit-text-size-adjust: 100%;
-    scroll-padding-top: calc(var(--header-h) + 1rem);
-  }
-
+  /* The street ends where it ends. Safari would pull the page past it and show what's behind the walls. */
+  html,
   body {
-    background-color: var(--nila);
-    color: var(--mori);
+    overscroll-behavior-y: none;
+  }
+  html {
+    background: var(--road);
+    color: var(--chalk);
     font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: #59606b var(--road);
+  }
+  body {
+    font-weight: 500;
     font-size: 1.0625rem;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
     overflow-x: clip;
   }
-
-  ::selection {
-    background-color: var(--kunyit);
-    color: var(--nila);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--kunyit);
-    outline-offset: 3px;
-  }
-}
-
-@layer components {
-  /* ---------- Type ---------- */
-
-  .eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    font-family: var(--font-mono);
-    font-variation-settings: "wdth" 87.5;
-    font-size: 0.72rem;
-    line-height: 1.4;
-    color: var(--pudar);
-  }
-
-  .eyebrow-n {
-    color: var(--kunyit);
-  }
-
-  .display-l {
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-variation-settings: "wdth" 125;
-    font-size: clamp(2.1rem, 6vw, 5rem);
-    line-height: 0.95;
-    letter-spacing: -0.025em;
-    text-wrap: balance;
-  }
-
-  .lead {
-    max-width: 36rem;
-    font-size: 1.15rem;
-    color: rgb(239 233 220 / 0.8);
+  p {
     text-wrap: pretty;
   }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-
-    & li {
-      padding: 0.2rem 0.5rem;
-      border: 1px solid var(--line);
-      border-radius: 0.3rem;
-      font-family: var(--font-mono);
-      font-variation-settings: "wdth" 87.5;
-      font-size: 0.66rem;
-      color: var(--pudar);
-    }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
-
-  /* The line under a summary with what you need for the demo. Its words stay whole (demo-note.tsx). */
-  .demo-note {
-    max-width: 40rem;
-    margin-top: 0.5rem;
-    font-size: 0.82rem;
-    line-height: 1.4;
-    color: var(--pudar);
-
-    & span {
-      white-space: nowrap;
-    }
+  strong,
+  b {
+    font-weight: 800;
   }
-
-  .code-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-weight: 600;
-    color: var(--kunyit);
-    text-decoration: underline;
-    text-decoration-color: rgb(244 178 35 / 0.4);
-    text-underline-offset: 0.25em;
-    transition: text-decoration-color 0.2s;
-
-    /* Only where there's a pointer to hover with, or a tap leaves the tint behind. */
-    @media (hover: hover) {
-      &:hover {
-        text-decoration-color: currentColor;
-      }
-    }
+  :focus {
+    outline: none;
   }
-
-  .skip-link {
-    position: fixed;
-    top: 0.75rem;
-    left: 0.75rem;
-    z-index: 100;
-    padding: 0.5rem 0.8rem;
-    border-radius: 0.4rem;
-    background: var(--kunyit);
-    color: var(--nila);
-    font-weight: 600;
-    translate: 0 -200%;
-
-    &:focus {
-      translate: 0 0;
-    }
+  :focus-visible {
+    outline: 3px solid var(--ink, var(--chalk));
+    outline-offset: 3px;
+  }
+  /* Where a link to a part of the page puts the focus. It isn't something to press. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  button,
+  select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
   }
 }
 
-/* Anything marked data-reveal rises in as it scrolls into view, where the browser can do it alone. */
-.scrolly {
-  @supports (animation-timeline: view()) {
-    & [data-reveal] {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 80%;
-    }
+html:not(.js) .needs-js,
+html:not(.js) .bar-here,
+html:not(.js) .kerb-at,
+html.js .no-js,
+html:not([data-world="on"]) .when-live {
+  display: none !important;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 400;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.7rem 1rem 0.5rem;
+  background: var(--chalk);
+  color: var(--road);
+  font-weight: 800;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+
+/* Overpass sits high on its line, so buttons get a little more above than below. */
+.paint-btn,
+.line-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.2rem 1.25rem 0;
+  border-radius: 3px;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+.paint-btn {
+  background: var(--accent);
+  /* A shade further off than the wall's own paint, for the light and the dark that lie over it. */
+  color: color-mix(in oklab, var(--ground) 75%, var(--away, var(--ground)));
+}
+.line-btn {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+@media (hover: hover) {
+  .paint-btn:hover {
+    background: var(--ink);
+  }
+  .line-btn:hover {
+    background: var(--ink);
+    color: var(--ground);
+  }
+}
+.line-link {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+@media (hover: hover) {
+  .line-link:hover {
+    text-decoration-thickness: 4px;
   }
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 0.9rem;
-  }
+/* Two labels in one box. */
+.swap {
+  display: inline-grid;
+}
+.swap > * {
+  grid-area: 1 / 1;
+  place-self: center;
+}
+.swap-b,
+.swap[data-on] .swap-a {
+  visibility: hidden;
+}
+.swap[data-on] .swap-b {
+  visibility: visible;
 }

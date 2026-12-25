@@ -1,0 +1,308 @@
+/*
+  A leg is a stretch of scrolling with one wall in it. Its height, the two sticky boxes inside it and
+  the overlap with the leg before are all that hold a wall in place; src/lib/street.ts only turns it.
+*/
+main {
+  position: relative;
+  z-index: 1;
+  /* A turning wall reaches past the edge. clip, not hidden: that would undo position: sticky. */
+  overflow-x: clip;
+}
+.leg {
+  position: relative;
+  color: var(--ink);
+  scroll-margin-top: 0;
+}
+.wall {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--ground);
+  background-image: url(/paint/plaster.webp);
+  background-size: 25rem;
+}
+/* Older iPhones still let the page be pulled past its end. More of the same paint, which adds no height. */
+.leg:last-child .wall {
+  box-shadow: 0 60vh 0 var(--ground);
+}
+/*
+  The light on it. The street is lit from the houses, so the wall is warm along the edge that faces
+  them and goes dark towards the corner of the screen, the eaves and the wet foot. It lies over the
+  paint and the words alike, as light does, and lightly enough that both stay easy to read.
+*/
+.wall::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(6 8 12 / var(--shade, 0)) 0 0),
+    linear-gradient(var(--towards), rgb(255 205 130 / 0.2), rgb(255 205 130 / 0.05) 22%, transparent 45%),
+    linear-gradient(var(--towards), transparent 40%, rgb(10 10 24 / 0.26)),
+    linear-gradient(rgb(10 10 24 / 0.3), transparent 7rem),
+    linear-gradient(0deg, rgb(8 10 16 / 0.5), rgb(8 10 16 / 0.06) calc(var(--bar) + 1.75rem), transparent calc(var(--bar) + 5rem));
+}
+/* The mains are off: no lamps, only what's left of the evening. */
+[data-dark] .wall::after {
+  background:
+    linear-gradient(rgb(6 8 12 / var(--shade, 0)) 0 0),
+    linear-gradient(rgb(10 12 28 / 0.18) 0 0),
+    linear-gradient(0deg, rgb(8 10 16 / 0.5), rgb(8 10 16 / 0.06) calc(var(--bar) + 1.75rem), transparent calc(var(--bar) + 5rem));
+}
+/* Orange has the least to give away in the dark. */
+[data-dark] #issue-triage-action {
+  color: #000;
+}
+.leg {
+  --towards: to right;
+}
+.leg[data-side="left"] {
+  --towards: to left;
+}
+
+/* The end of the wall: bare plaster with the paint pulled round the corner. */
+.wall-end {
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  right: 100%;
+  /* Seen square on it's a hand wide. The more the wall turns, the more of its end you see. */
+  --seen: calc(0.3 + var(--turn, 0) * 0.7);
+  width: 3.8rem;
+  transform: scaleX(var(--seen));
+  transform-origin: 100% 0;
+  background:
+    linear-gradient(to left, color-mix(in oklab, var(--ground) 86%, #ffd79a) 1rem, transparent 1.08rem),
+    linear-gradient(rgb(12 12 24 / 0.62), rgb(12 12 24 / 0.12) 34%, rgb(255 206 140 / 0.22) 58%, rgb(12 12 24 / 0.55)),
+    url(/paint/plaster.webp) 0 0 / 14rem,
+    #857d74;
+}
+.leg[data-side="left"] .wall-end {
+  right: auto;
+  left: 100%;
+  transform-origin: 0 0;
+  background:
+    linear-gradient(to right, color-mix(in oklab, var(--ground) 86%, #ffd79a) 1rem, transparent 1.08rem),
+    linear-gradient(rgb(12 12 24 / 0.62), rgb(12 12 24 / 0.12) 34%, rgb(255 206 140 / 0.22) 58%, rgb(12 12 24 / 0.55)),
+    url(/paint/plaster.webp) 0 0 / 14rem,
+    #857d74;
+}
+/* Its shadow on the street behind. */
+.wall-end::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+  width: 11rem;
+  transform: scaleX(calc(1 / var(--seen)));
+  transform-origin: 100% 0;
+  background: linear-gradient(to left, rgb(5 6 12 / 0.72), rgb(5 6 12 / 0.34) 22%, rgb(5 6 12 / 0.1) 60%, transparent);
+}
+.leg[data-side="left"] .wall-end::before {
+  right: auto;
+  left: 100%;
+  transform-origin: 0 0;
+  background: linear-gradient(to right, rgb(5 6 12 / 0.72), rgb(5 6 12 / 0.34) 22%, rgb(5 6 12 / 0.1) 60%, transparent);
+}
+.wall-in {
+  container-type: inline-size;
+  --pad: clamp(1.5rem, 2.6vw, 2.75rem);
+}
+.wall-in > * {
+  margin-inline: var(--pad);
+}
+
+/* ---- lettering ---- */
+.sign {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.86;
+  white-space: nowrap;
+  --w: calc(100cqi - 2 * var(--pad));
+}
+.sign-line {
+  position: relative;
+  display: block;
+  width: max-content;
+  padding-right: 0.06em;
+  font-size: min(calc(var(--w) / var(--em)), 31cqi, 20svh);
+}
+/* The painter's work: two chalk lines, then the letters go on from the left, a line at a time. */
+[data-wet] .sign-line {
+  --p: clamp(0%, calc((var(--paint, 1) * 1.5 - var(--l) * 0.4) * 112%), 112%);
+  mask: linear-gradient(100deg, #000 calc(var(--p) - 9%), transparent var(--p));
+}
+.big {
+  font-size: clamp(1.75rem, 8.4cqi, 3.25rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.mid {
+  font-size: clamp(1.35rem, 5.4cqi, 2rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+.lede {
+  font-size: 1.25rem;
+  line-height: 1.42;
+}
+.small {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+/* ---- wide screens: a wall at the side, turning ---- */
+@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) {
+  .leg {
+    pointer-events: none;
+  }
+  .wall {
+    pointer-events: auto;
+    width: var(--wall-w);
+    min-height: 100svh;
+    padding-bottom: calc(var(--bar) + 1.75rem);
+  }
+  [data-wide] .wall {
+    width: var(--wall-wide);
+  }
+  .leg[data-side="right"] .wall {
+    margin-left: auto;
+  }
+  .wall-in > :first-child {
+    margin-top: clamp(1.75rem, 5.5svh, 3.75rem);
+  }
+
+  /* A wall comes round while the one before it is still leaving, so there's always one you can read. */
+  .js .leg + .leg {
+    margin-top: -139svh;
+  }
+  /* On the same side of the street it was standing behind that one. */
+  .js [data-out] {
+    z-index: 1;
+  }
+  .js .leg::after {
+    content: "";
+    display: block;
+    height: 90svh;
+  }
+  .js .leg[data-short]::after {
+    height: 75svh;
+  }
+  .js .leg:last-child::after {
+    display: none;
+  }
+  .js .run {
+    position: sticky;
+    top: calc(100svh - var(--run, 160svh));
+  }
+  .js .leg + .leg .run::after {
+    content: "";
+    display: block;
+    height: 60svh;
+  }
+  .js .wall {
+    position: sticky;
+    top: 0;
+    backface-visibility: hidden;
+  }
+  /* Before the walk starts only the first wall is up. After that street.ts places them. */
+  .js:not([data-walking]) .leg + .leg .wall,
+  .js [data-away] .wall {
+    visibility: visible;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  html:not(.js) .leg + .leg {
+    margin-top: 3rem;
+  }
+}
+
+/* ---- phones and tall windows: a picture, its wall, the next picture, its wall ---- */
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .wall {
+    /* Always reaches the foot of the screen, whatever Safari's toolbar is doing. */
+    min-height: calc(100lvh - var(--band));
+    padding-bottom: calc(var(--bar) + 1.75rem);
+  }
+  /* Under the picture the light comes from above, and what shows is the top of the wall. */
+  .wall::after {
+    background: linear-gradient(rgb(255 205 130 / 0.1), transparent 6rem);
+  }
+  [data-dark] .wall::after {
+    background: rgb(10 12 28 / 0.18);
+  }
+  .leg .wall > .wall-end {
+    --seen: 1;
+    inset: auto 0 100%;
+    width: auto;
+    height: 0.6rem;
+    background:
+      linear-gradient(0deg, color-mix(in oklab, var(--ground) 80%, #ffd79a) 0.16rem, transparent 0.18rem),
+      linear-gradient(90deg, rgb(12 12 24 / 0.45), rgb(255 206 140 / 0.2) 45%, rgb(12 12 24 / 0.5)),
+      url(/paint/plaster.webp) 0 0 / 14rem,
+      #857d74;
+  }
+  .leg .wall > .wall-end::before {
+    inset: auto 0 100%;
+    width: auto;
+    height: 3.5rem;
+    background: linear-gradient(0deg, rgb(5 6 12 / 0.6), transparent);
+  }
+  .wall-in {
+    --pad: max(1.25rem, env(safe-area-inset-left));
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .wall-in > :first-child {
+    margin-top: 0;
+    padding-top: 1.1rem;
+  }
+  .sign {
+    line-height: 0.95;
+  }
+  .sign-line {
+    display: inline-block;
+    padding-right: 0;
+    font-size: min(calc(var(--w) / var(--one)), 3.6rem, 10svh);
+  }
+  [data-words] > .sign-line + .sign-line {
+    margin-left: 0.2em;
+  }
+
+  /* Room for the picture: .scene-track lies here, over the same dusk that .scene starts with. */
+  .leg:first-of-type,
+  .js .leg {
+    padding-top: var(--band);
+    background: var(--dusk) 0 0 / 100% var(--band) no-repeat;
+  }
+  /* The list by the gate goes on where the gate's own words end, with no second picture of it. */
+  .js .work {
+    padding-top: 0;
+    background: none;
+  }
+  html:not(.js) .leg + .leg {
+    margin-top: 1.5rem;
+  }
+  .js .leg {
+    pointer-events: none;
+  }
+  .js .wall {
+    pointer-events: auto;
+    position: sticky;
+    z-index: 2;
+    top: var(--band);
+  }
+  /* More than a screen, so there's never a piece of two pictures in view: there is only one, and it needs time to move on. */
+  .js .leg + .leg:not(:last-child) .wall {
+    min-height: calc(100lvh + 10rem);
+  }
+  /* You stand still at a place for a moment before its wall goes up over the picture. */
+  .js .leg + .leg:not(.work, :last-child) .run::after {
+    content: "";
+    display: block;
+    height: 22svh;
+  }
+}

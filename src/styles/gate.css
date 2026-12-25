@@ -1,0 +1,245 @@
+.gate-name {
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gate-role {
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+.gate-status {
+  font-weight: 800;
+}
+.gate-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Wide screens: no wall here, only words on the dark road, low on the left. */
+@media (min-aspect-ratio: 1001/1000) and (min-width: 40.01rem) {
+  .gate {
+    --small: 4.3svh;
+    --x: clamp(1.5rem, 2.6vw, 2.75rem);
+    --y: min(58svh, 100svh - var(--bar) - 22.75rem);
+  }
+  .gate .wall {
+    width: 100%;
+    height: 100svh;
+    padding: 0;
+    background: none;
+    pointer-events: none;
+  }
+  .gate .wall::after,
+  .gate .wall-end {
+    display: none;
+  }
+  .gate .wall-in {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    width: calc(34vw - var(--x));
+    min-width: 23rem;
+    container-type: normal;
+  }
+  .gate .wall-in > * {
+    margin-inline: 0;
+    margin-top: 0;
+    pointer-events: auto;
+    text-shadow: 0 1px 10px rgb(6 8 12 / 0.65);
+  }
+  /* You've walked past them. */
+  .gate[data-away] .wall-in > * {
+    pointer-events: none;
+  }
+  .gate-name {
+    font-size: var(--small);
+    white-space: nowrap;
+  }
+  .gate .wall-in > .gate-role {
+    margin-top: 0.35rem;
+    font-size: min(calc((max(34vw, 23rem + var(--x)) - var(--x)) / var(--one)), 3.4rem);
+  }
+  .gate .wall-in > .gate-intro {
+    margin-top: 0.6rem;
+    font-size: clamp(1.0625rem, 1.3vw, 1.3125rem);
+    line-height: 1.4;
+  }
+  .gate .wall-in > .gate-status {
+    margin-top: 0.5rem;
+  }
+  .gate .wall-in > .gate-acts {
+    margin-top: 1rem;
+    flex-wrap: nowrap;
+  }
+  /* The three stay on one line, in a third of the screen. */
+  .gate-acts > * {
+    flex: none;
+    padding-inline: clamp(0.9rem, 1.35vw, 1.4rem);
+    white-space: nowrap;
+  }
+  .gate .line-btn {
+    text-shadow: none;
+    background: rgb(12 16 20 / 0.45);
+  }
+  .gate .paint-btn {
+    text-shadow: none;
+  }
+  .gate-clock {
+    display: none;
+  }
+}
+.work p {
+  margin-top: 0.7rem;
+}
+.work * + .mid {
+  margin-top: 1.9rem;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.names li {
+  margin-right: 1.1rem;
+}
+.names-first {
+  display: grid;
+  gap: 0.35rem;
+}
+.names-first span {
+  display: block;
+  padding-left: 1.3rem;
+  line-height: 1.3;
+}
+.work .names-first + .big {
+  margin-top: 2.2rem;
+}
+/* Each name with a dab of the paint its place wears. */
+.names a {
+  display: inline-block;
+  padding-block: 0.36rem 0.2rem;
+  font-size: 1.1875rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.names a::before {
+  content: "";
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-right: 0.38em;
+  background: var(--dot);
+  box-shadow: 0 0 0 2px var(--dot-ink);
+}
+@media (hover: hover) {
+  .names a:hover {
+    color: var(--accent);
+  }
+}
+/* A finger can't hover to find out that they're links. */
+@media (hover: none) {
+  .names a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
+.work .work-upstream {
+  margin-top: 1.9rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.work .line-link {
+  color: var(--accent);
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 40rem) {
+  .gate .wall-in {
+    display: flex;
+    flex-direction: column;
+  }
+  .gate-name {
+    font-size: 1.75rem;
+  }
+  .gate-role {
+    color: var(--accent);
+    font-size: min(calc((100cqi - 2 * var(--pad)) / var(--one)), 3rem);
+  }
+  /* The way in comes before the small print, so it's on the first screen of the shortest phone. */
+  .gate-acts {
+    margin-top: 0.8rem;
+    gap: 0.4rem;
+  }
+  .gate-acts > * {
+    flex: 1 1 auto;
+    padding-inline: 0.5rem;
+    font-size: 1.0625rem;
+    white-space: nowrap;
+  }
+  .gate-intro,
+  .gate-status,
+  .gate-clock {
+    order: 1;
+    margin-top: 0.9rem;
+  }
+  .gate-intro {
+    font-size: 1.125rem;
+  }
+  .names {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .names li {
+    margin: 0;
+  }
+  .names-first {
+    grid-template-columns: 1fr;
+  }
+  .names a {
+    display: block;
+    padding-block: 0.7rem 0.45rem;
+    /* the dab and the space behind it */
+    padding-left: 1.1em;
+    text-indent: -1.1em;
+    font-size: 1.0625rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A phone on its side: the same words, higher up, on a shade of their own. */
+@media (min-aspect-ratio: 1001/1000) and (max-height: 32rem) and (min-width: 40.01rem) {
+  .gate {
+    --small: 8svh;
+    --x: max(1.1rem, env(safe-area-inset-left));
+    --y: 9svh;
+  }
+  .gate .wall {
+    background: linear-gradient(90deg, rgb(12 15 20 / 0.85) 25%, transparent 62%);
+  }
+  .gate .wall-in {
+    width: 47vw;
+  }
+  .gate .wall-in > .gate-role {
+    font-size: min(2.2rem, 11svh);
+  }
+  .gate .wall-in > .gate-intro {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .gate .wall-in > .gate-status {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+  .gate .wall-in > .gate-acts {
+    margin-top: 0.6rem;
+  }
+  .gate-acts > * {
+    min-height: 2.75rem;
+    padding-inline: 0.9rem;
+    font-size: 1rem;
+  }
+}

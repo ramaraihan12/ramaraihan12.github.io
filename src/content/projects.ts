@@ -8,8 +8,6 @@ export type ProjectImage = {
 
 export type Project = {
   name: string;
-  /** What kind of thing it is, shown as a tag on the panel. */
-  kind: string;
   summary: string;
   /** Short steps showing how a request moves through the app. One line each, no repeats. */
   flow?: string[];
@@ -22,17 +20,10 @@ export type Project = {
   demoLabel?: string;
   /**
    * One short line for someone about to try the demo: the shared login, a sample to use, or what's
-   * off in it. Short phones cut the summary off, so anything they need to see goes here, not there.
-   * The logins are public on purpose.
+   * off in it. It's painted right under the link. The logins are public on purpose.
    */
   demoNote?: string;
 };
-
-/**
- * No href means there's nothing public to link to, so the name is shown without a link.
- * Has `image` and the `demo` fields from Project too.
- */
-export type OtherProject = Omit<Project, "flow" | "href" | "kind"> & { href?: string };
 
 const repo = (name: string) => `https://github.com/ramaraihan12/${name}`;
 const shot = (name: string, alt: string, width: number, height: number): ProjectImage => ({
@@ -45,7 +36,6 @@ const shot = (name: string, alt: string, width: number, height: number): Project
 export const aiProjects: Project[] = [
   {
     name: "docs-rag-assistant",
-    kind: "RAG",
     summary:
       "Ask questions about your own PDFs, Word files and Markdown notes, in English or Indonesian. Every answer cites the file and page it came from. In a small eval the right page came first for 16 of 16 questions, and it refused all 3 off-topic ones instead of guessing.",
     flow: ["upload docs", "chunk + embed", "pgvector search", "score cutoff", "cited answer"],
@@ -62,17 +52,16 @@ export const aiProjects: Project[] = [
   },
   {
     name: "research-agent",
-    kind: "Agent",
     summary:
       "A LangGraph agent that plans the research and waits for you to approve the plan. Then it searches the web, looks for gaps in its notes, runs another round if it finds some, and writes a report with numbered sources. Postgres is optional, for picking up a paused run later.",
     flow: ["plan", "you approve", "web search", "reflect", "cited report"],
     stack: ["Python", "LangGraph", "Postgres"],
     href: repo("research-agent"),
     demo: "https://research-agent-mauve-eight.vercel.app",
+    demoNote: "The demo does one round of searching.",
   },
   {
     name: "shop-support-bot",
-    kind: "Chatbot",
     summary:
       "Support chatbot for a small coffee bean shop, on the web and in Telegram. It answers from the shop's policies, checks orders and stock, opens tickets, and hands the chat to a person when the customer asks or is upset.",
     flow: ["web or telegram", "handoff check", "policy search", "tool calls", "reply"],
@@ -89,7 +78,6 @@ export const aiProjects: Project[] = [
   },
   {
     name: "llm-gateway",
-    kind: "Gateway",
     summary:
       "One OpenAI-compatible endpoint in front of OpenAI, Gemini, Anthropic and Ollama. It retries, falls back to the next provider, rate-limits each hashed API key, caches exact repeats and logs what every request cost.",
     flow: ["key check", "rate limit", "cache", "retry / fallback", "cost log"],
@@ -100,9 +88,8 @@ export const aiProjects: Project[] = [
   },
   {
     name: "invoice-flow",
-    kind: "Extraction",
     summary:
-      "Laravel app for Indonesian supplier invoices. An LLM reads the PDF or photo, then plain code checks the math, the PPN and the NPWP. Nothing is exported until a person approves it, and the export webhook is HMAC-signed.",
+      "Laravel app for Indonesian supplier invoices. An LLM reads the PDF or photo, then plain code checks the math, the VAT (PPN) and the tax number (NPWP). Nothing is exported until a person approves it, and the export webhook is HMAC-signed.",
     flow: ["upload", "llm extract", "math + ppn check", "review + approve", "signed webhook"],
     stack: ["Laravel 12", "Prism", "Queues", "Postgres"],
     href: repo("invoice-flow"),
@@ -117,14 +104,13 @@ export const aiProjects: Project[] = [
   },
   {
     name: "text-to-sql-chat",
-    kind: "Text to SQL",
     summary:
       "Ask a sales database questions in English or Bahasa Indonesia and get the SQL, the rows, a one-line answer, and a chart when there's something to plot. The SQL has to pass guardrails before it runs, and the same tools ship as an MCP server.",
     flow: ["question", "generate sql", "guardrails", "run read-only", "answer + chart"],
     stack: ["Python", "LangChain", "Streamlit", "MCP"],
     href: repo("text-to-sql-chat"),
     demo: "https://text-to-sql-chat.streamlit.app",
-    demoNote: "It sleeps when idle, so you may need to click the wake button first.",
+    demoNote: "It sleeps when idle, so you may need to press the wake button first.",
     image: shot(
       "text-to-sql-chat",
       "The chat answering “Revenue per city in September 2026” with one sentence and a bar chart of ten cities.",
@@ -134,7 +120,6 @@ export const aiProjects: Project[] = [
   },
   {
     name: "evalgate",
-    kind: "Eval gate",
     summary:
       "A GitHub check that fails a pull request when it makes an LLM app measurably worse. It runs a fixed question set on the base and the merge commit with a small Ollama model on the runner, compares them case by case and posts one comment. It guards text-to-sql-chat and docs-rag-assistant. A PR that dropped the revenue rules went from 26 to 17 of 50 right (p = 0.006) while the unit tests stayed green. About 50 cases only catch big drops, and it gates with a small local model, not the one in production.",
     flow: ["base + merge commit", "same questions", "paired compare", "pr comment", "required check"],
@@ -151,7 +136,6 @@ export const aiProjects: Project[] = [
   },
   {
     name: "issue-triage-action",
-    kind: "Automation",
     summary:
       "GitHub Action that labels new issues, flags likely duplicates (TF-IDF) and asks for missing details in one short comment. When the model isn't sure, it does nothing. Defaults to Gemini's free tier, and any OpenAI-compatible endpoint works too, Ollama included.",
     flow: ["new issue", "duplicate check", "labels", "ask for details"],
@@ -161,7 +145,6 @@ export const aiProjects: Project[] = [
   },
   {
     name: "tiny-triage",
-    kind: "Small model",
     summary:
       "A 14 MB issue classifier that runs in the browser, so the issue text never leaves the page. I fine-tuned ELECTRA-small on maintainer labels from 22 public repos and tested it on six it never saw. It scores 0.71 macro-F1 on category against 0.63 for TF-IDF, and matched the maintainer on 38 of 50 test issues, the same as Llama 3.3 70B. Its needs-info output loses to TF-IDF, 0.48 against 0.55, so the page marks it experimental.",
     flow: ["maintainer labels", "split by repo", "fine-tune electra-small", "int8 onnx", "runs in browser"],
@@ -178,7 +161,6 @@ export const aiProjects: Project[] = [
   },
   {
     name: "local-ai-coding-setup",
-    kind: "Local models",
     summary:
       "My fully local AI coding setup on a laptop with a 6 GB RTX 3060: a coding agent in the terminal and autocomplete in VS Code. It asks before risky commands like git push. No subscription and no API bill.",
     flow: ["pi in terminal", "permission gate", "llama-server", "gpu + ram split"],
@@ -187,30 +169,12 @@ export const aiProjects: Project[] = [
     demo: "https://ramaraihan.is-a.dev/local-ai-coding-setup/",
     demoLabel: "Project page",
   },
-  {
-    name: "pandas-drills",
-    kind: "Practice",
-    summary:
-      "15 pandas exercises that run and grade themselves in the browser, so practice needs no server and works offline. Feedback is rule-based, like \"Did you mean 'product'?\", with no LLM because my students can be under 18. A teacher makes a class link, students join with a nickname only, and a private link shows who is stuck and which mistakes are common. Grading runs in the browser, so it's practice, not an exam.",
-    flow: ["write pandas", "pyodide runs it", "grade vs reference", "hint", "teacher heatmap"],
-    stack: ["TypeScript", "Pyodide", "Cloudflare Workers", "D1"],
-    href: repo("pandas-drills"),
-    demo: "https://ramaraihan.is-a.dev/pandas-drills/",
-    demoNote: "The first visit downloads Python and pandas, so give it a moment. The teacher view is at #/demo-class.",
-    image: shot(
-      "pandas-drills",
-      "The first exercise passed: the check says the result matches the reference answer, with the 15 exercises listed on the left.",
-      1280,
-      900,
-    ),
-  },
 ];
 
 /** Web apps and tools with no model in them. */
 export const webProjects: Project[] = [
   {
     name: "antre",
-    kind: "Queue + booking",
     summary:
       "Queue and booking for small clinics and barbershops. Book a slot with a deposit or take a walk-in ticket, and the TV in the waiting room calls your number out loud in Indonesian. Two counters never get the same ticket. 231 Pest tests, but the real Midtrans sandbox path isn't tested yet.",
     flow: ["book or walk in", "midtrans deposit", "priority queue", "call next", "tv reads it out"],
@@ -227,7 +191,6 @@ export const webProjects: Project[] = [
   },
   {
     name: "warung-pos",
-    kind: "Offline POS",
     summary:
       "A point of sale for a small shop that keeps selling when the internet drops. Each sale is saved on the device first and synced later, and a retry can never count it twice. 1,000 queued sales sync in about 3 seconds on my laptop. Tested in Chromium only.",
     flow: ["ring up sale", "local outbox", "batch sync", "insert once", "owner reports"],
@@ -244,7 +207,6 @@ export const webProjects: Project[] = [
   },
   {
     name: "webhook-inbox",
-    kind: "Webhooks",
     summary:
       "Catches webhooks from Midtrans, Xendit, GitHub or any HMAC signer, so a payment callback isn't lost while your app is down. Every delivery is stored and forwarded with retries, and after 8 failed tries you can replay it by hand. The Midtrans and Xendit checks follow the docs and haven't met a live callback yet.",
     flow: ["check signature", "store", "ack", "retry + backoff", "replay from /ui"],
@@ -261,9 +223,8 @@ export const webProjects: Project[] = [
   },
   {
     name: "pg-backup",
-    kind: "Backups",
     summary:
-      "Go CLI that streams Postgres backups to S3-compatible storage, compressed and encrypted on the way. A backup you haven't restored isn't a backup, so verify restores it into a scratch database, compares row counts, runs your SQL checks and drops it. Tested on MinIO and Postgres 17 only.",
+      "Go CLI that streams Postgres backups to S3-compatible storage, compressed and encrypted on the way. A backup you haven't restored isn't a backup, so the verify command restores it into a scratch database, compares row counts, runs your SQL checks and drops it. Tested on MinIO and Postgres 17 only.",
     flow: ["pg_dump", "zstd", "age encrypt", "s3 upload", "restore drill"],
     stack: ["Go", "PostgreSQL", "zstd", "age", "MinIO"],
     href: repo("pg-backup"),
@@ -272,15 +233,31 @@ export const webProjects: Project[] = [
   },
 ];
 
-export const otherProjects: OtherProject[] = [
+export const otherProjects: Project[] = [
   {
     name: "project-clipper",
     summary:
-      "Python pipeline I run for my own YouTube channel. It turns a long video into vertical 9:16 clips: faster-whisper transcribes, Gemini picks the highlights, OpenCV tracks faces for the crop and ffmpeg burns in subtitles. Then it uploads the clips to my channel through the YouTube Data API. The pipeline code isn't public.",
+      "Python pipeline I run for my own YouTube channel. It turns a long video into vertical 9:16 clips: faster-whisper transcribes, Gemini picks the highlights, OpenCV tracks faces for the crop and ffmpeg burns in subtitles. Then it uploads the clips to my channel through the YouTube Data API.",
     stack: ["Python", "faster-whisper", "Gemini", "OpenCV", "ffmpeg"],
-    href: "https://ramaraihan.is-a.dev/project-clipper/",
+    href: repo("project-clipper"),
     demo: "https://ramaraihan.is-a.dev/project-clipper/",
     demoLabel: "Project page",
+  },
+  {
+    name: "pandas-drills",
+    summary:
+      "15 pandas exercises that run and grade themselves in the browser, so practice needs no server and works offline. Feedback is rule-based, like \"Did you mean 'product'?\", with no LLM because my students can be under 18. A teacher makes a class link, students join with a nickname only, and a private link shows who is stuck and which mistakes are common. Grading runs in the browser, so it's practice, not an exam.",
+    flow: ["write pandas", "pyodide runs it", "grade vs reference", "hint", "teacher heatmap"],
+    stack: ["TypeScript", "Pyodide", "Cloudflare Workers", "D1"],
+    href: repo("pandas-drills"),
+    demo: "https://ramaraihan.is-a.dev/pandas-drills/",
+    demoNote: "The first visit downloads Python and pandas, so give it a moment. The teacher view is at #/demo-class.",
+    image: shot(
+      "pandas-drills",
+      "The first exercise passed: the check says the result matches the reference answer, with the 15 exercises listed on the left.",
+      1280,
+      900,
+    ),
   },
   {
     name: "ralaex",
