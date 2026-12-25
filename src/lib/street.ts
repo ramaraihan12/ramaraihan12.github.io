@@ -368,8 +368,7 @@ export function startStreet() {
   // position it goes to the section's start too.
   const entry = history.state;
   let typed = false;
-  // WebKit now and then forgets the position on a reload or on the way back from another page as well.
-  let came = visit && visit.type !== "navigate" ? performance.now() : -1e9;
+  let came = -1e9;
   const land = () => goTo(location.hash.slice(1) || "top", "cut");
   addEventListener(
     "popstate",
@@ -383,12 +382,14 @@ export function startStreet() {
     on,
   );
   addEventListener("hashchange", () => typed && land(), on);
-  const short = () => {
-    const leg = performance.now() - came < 500 && legs.find((l) => l.id === location.hash.slice(1));
-    if (leg && Math.abs(window.scrollY - (portrait ? leg.here : leg.from)) < 1) land();
-  };
-  short();
-  addEventListener("scroll", short, on);
+  addEventListener(
+    "scroll",
+    () => {
+      const leg = performance.now() - came < 500 && legs.find((l) => l.id === location.hash.slice(1));
+      if (leg && Math.abs(window.scrollY - (portrait ? leg.here : leg.from)) < 1) land();
+    },
+    on,
+  );
 
   // Tabbing into a wall that has turned away brings it round.
   document.addEventListener(
