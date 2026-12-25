@@ -148,11 +148,12 @@ export const contactCopy = {
   github: "GitHub",
   linkedin: "LinkedIn",
   cv: cvLink,
-  /** By the time in Salatiga: morning 5 to 10, day 10 to 17, dusk 17 to 19, night 19 to 5. */
+  /** By the time in Salatiga: morning 5 to 10, day 10 to 17, dusk 17 to 19, evening 19 to 23, night 23 to 5. */
   sky: {
     morning: "Morning in Salatiga. Coffee first, then email.",
     day: "Daytime in Salatiga. I'm likely at my desk.",
     dusk: "Dusk in Salatiga. Wrapping up for the day.",
+    evening: "Evening in Salatiga. I may still be at my laptop.",
     night: "Night in Salatiga. I'm probably asleep.",
   },
   source: "Source of this page",

@@ -23,5 +23,5 @@ export function SalatigaNow() {
   const now = useMinute();
   if (!now) return null;
   const h = Number(hour.format(now));
-  return contactCopy.sky[h < 5 || h >= 19 ? "night" : h < 10 ? "morning" : h < 17 ? "day" : "dusk"];
+  return contactCopy.sky[h < 5 || h >= 23 ? "night" : h >= 19 ? "evening" : h < 10 ? "morning" : h < 17 ? "day" : "dusk"];
 }

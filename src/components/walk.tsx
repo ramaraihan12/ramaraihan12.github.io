@@ -14,7 +14,10 @@ declare global {
 /** Starts the walk (src/lib/street.ts) and says hi in the console. Renders nothing. */
 export function Walk() {
   useEffect(() => {
-    document.documentElement.dataset.walking = "";
+    const root = document.documentElement;
+    root.dataset.walking = "";
+    // The page may have given up on the scripts already (layout.tsx) when they came after all.
+    root.classList.add("js");
     return startStreet();
   }, []);
 

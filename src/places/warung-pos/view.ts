@@ -483,11 +483,11 @@ export const view: ViewModule = {
             S.box([-4.7 + 1.98, y, z], [0.0035, 0.0035, 0.03 + d.t * 0.05], [0.55, 0.62, 0.66], 0.03);
           }
         }
-        // the street's power runs the till and the counter on the pole, so both go out with it. What they knew is still there after.
+        // the street's power runs the counter on the pole, so it goes out. The till has a battery.
         const p = c.power(),
           live = c.light();
         // never quite 0: then a board takes the room's light, and the phone's coarser light map makes a dead screen look lit
-        till.self = Math.max(0.006, 2.0 * live);
+        till.self = 2;
         led.self = Math.max(0.006, 1.7 * live);
         if (dark !== !p.on) {
           dark = !p.on;

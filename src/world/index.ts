@@ -208,7 +208,8 @@ export function createWorld(o: WorldOptions): World {
     c.parts = await things(r, o.reduced);
     if (gone()) return drop();
     await skin(c, li, al);
-    if (rd && !gone()) {
+    if (gone()) return drop();
+    if (rd) {
       c.road = G.tex(rd, { mip: false });
       rd.close();
     }
@@ -489,7 +490,7 @@ export function createWorld(o: WorldOptions): World {
           // a file that didn't arrive is asked for again, a little later each time
           .catch(() => {
             missed.set(i, (missed.get(i) ?? 0) + 1);
-            setTimeout(() => loading.delete(i), Math.min(20000, 900 * 2 ** missed.get(i)!));
+            setTimeout(() => my === gen && loading.delete(i), Math.min(20000, 900 * 2 ** missed.get(i)!));
           })
           .finally(() => busy--);
       }
@@ -834,7 +835,7 @@ export function createWorld(o: WorldOptions): World {
       }
     for (const u of tubeList) {
       if (!u.c.up || u.a[1] > y + 60 || u.a[1] < y - 14) continue;
-      const v = u.k != null ? strokes[u.k].v : u.c.view ? u.c.view.light(u.ch) : power ? 1 : 0;
+      const v = u.k != null ? (strokes[u.k]?.v ?? 0) : u.c.view ? u.c.view.light(u.ch) : power ? 1 : 0;
       tubes.put(u.x, u.y, u.d, u.a, u.neon ? [0.1, 1, 0.42] : NAME, v * (u.neon ? 2.2 : u.k != null ? 1.75 : 2.3));
     }
     lampsAt.forEach((p, i) => {
@@ -1437,7 +1438,7 @@ export function createWorld(o: WorldOptions): World {
       if (k <= 0) continue;
       const q = V.add(lastF.cam, V.mul(d, k));
       if (q[2] < 0 || q[2] > 4.2) continue;
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < PROJECTS.length; i++) {
         const p = plot(i);
         if (p.side === side && q[1] > p.y && q[1] < p.y + PLOT) return i;
       }
@@ -1589,6 +1590,8 @@ export function createWorld(o: WorldOptions): World {
       off.forEach((f) => f());
       sound.dispose();
       clearTimeout(gone);
+      // the simulations outlive this street
+      chunks.forEach((c) => c.hush?.());
       if (G?.gl && !G.gl.isContextLost()) {
         [...chunks].forEach(freeChunk);
         G.freeTargets();

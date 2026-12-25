@@ -12,7 +12,6 @@ export async function Stop({ project, short, cut }: { project: Project; short?: 
   const { name, sign, line, summary, flow, stack, href, demo, demoLabel, demoNote, image } = project;
   const sim = await sims[name]?.();
   const titleId = `${name}-sign`;
-  const code = href?.startsWith("https://github.com/");
   return (
     <Wall id={name} place={name} label={titleId} short={short} className={`cut-${cut}`}>
       <header className="stop-head">
@@ -37,12 +36,10 @@ export async function Stop({ project, short, cut }: { project: Project; short?: 
               <span className="sr-only">{stopCopy.linkFor(name)}</span>
             </a>
           ) : null}
-          {code ? (
-            <a className="line-link" href={href}>
-              {stopCopy.code}
-              <span className="sr-only">{stopCopy.linkFor(name)}</span>
-            </a>
-          ) : null}
+          <a className="line-link" href={href}>
+            {stopCopy.code}
+            <span className="sr-only">{stopCopy.linkFor(name)}</span>
+          </a>
         </p>
         {demoNote ? <p className="stop-note">{whole(demoNote)}</p> : null}
 

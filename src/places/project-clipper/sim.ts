@@ -33,7 +33,7 @@ export const create = (seed = 1) =>
 
     return {
       start() {
-        line = "A long video is on the shelf, ready to be cut into short vertical clips.";
+        line = "A long video is on the reel, ready to be cut into short vertical clips.";
         return { t: 0, video: { id: k.id(), ...still<"shelf" | "table">("shelf") }, step: "idle", transcript: wait(), clips: [] };
       },
       actions: (s) => [

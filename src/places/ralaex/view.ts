@@ -407,7 +407,7 @@ export const view: ViewModule = {
                 jar[2] +
                   top +
                   0.005 +
-                  (0.1 + 0.07 * clamp((shown - 0.95) * 6)) * (1 - r / R),
+                  (0.04 + 0.13 * clamp((shown - 0.95) * 6)) * (1 - r / R),
               ],
               0.07,
               0.016,

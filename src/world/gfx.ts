@@ -228,21 +228,11 @@ export class Gfx {
     if (an && this.an) gl.texParameterf(gl.TEXTURE_2D, this.an.TEXTURE_MAX_ANISOTROPY_EXT, an);
     return t;
   }
-  /** half: at half the size, for what's too far away to tell */
-  async image(url: string, half = false) {
+  async image(url: string) {
     const b = await (await grab(url)).blob();
     const o: ImageBitmapOptions = { colorSpaceConversion: "none", premultiplyAlpha: "none" };
     try {
-      const im = await createImageBitmap(b, o);
-      if (!half) return im;
-      const s = await createImageBitmap(im, {
-        ...o,
-        resizeWidth: im.width >> 1,
-        resizeHeight: im.height >> 1,
-        resizeQuality: "medium",
-      });
-      im.close();
-      return s;
+      return await createImageBitmap(b, o);
     } catch {
       return createImageBitmap(b);
     }

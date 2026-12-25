@@ -25,12 +25,6 @@ export type Project = {
   demoNote?: string;
 };
 
-/**
- * No href means there's nothing public to link to, so the name is shown without a link.
- * Has the rest of Project too.
- */
-export type OtherProject = Omit<Project, "href"> & { href?: string };
-
 const repo = (name: string) => `https://github.com/ramaraihan12/${name}`;
 const shot = (name: string, alt: string, width: number, height: number): ProjectImage => ({
   src: `/images/projects/${name}.webp`,
@@ -239,7 +233,7 @@ export const webProjects: Project[] = [
   },
 ];
 
-export const otherProjects: OtherProject[] = [
+export const otherProjects: Project[] = [
   {
     name: "project-clipper",
     summary:

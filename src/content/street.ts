@@ -13,7 +13,7 @@ export type Stop = {
   summary: string;
   flow?: string[];
   stack: string[];
-  href?: string;
+  href: string;
   image?: ProjectImage;
   demo?: string;
   demoLabel?: string;
