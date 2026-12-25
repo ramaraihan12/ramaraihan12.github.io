@@ -2,7 +2,11 @@
 
 Live at **https://ramaraihan.is-a.dev**
 
+[![The start of the street: my name in neon tubes on a gate, with wet asphalt and lit shops behind it](docs/gate.webp)](https://ramaraihan.is-a.dev)
+
 My personal site. I'm a full-stack developer building AI apps, and the site is a street in Salatiga on a rainy evening, drawn in 3D as you scroll. Every project I list has its own place on it: a till in a small shop, a coffee bean counter, a giant letter box, an evening class. In most of them you can make something go wrong, like cutting the internet at the till or opening a pull request that makes an AI app worse, and watch what the project does about it. At the end is the pos ronda, the night-watch post, with a few words about me and how to reach me.
+
+![warung-pos with the internet cut: three sales are waiting on the till, and the counter for the shop's books still says 0](docs/warung-pos-offline.webp)
 
 ## What's real and what isn't
 
