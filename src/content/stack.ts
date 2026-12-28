@@ -47,4 +47,10 @@ export const stack: StackGroup[] = [
     items: ["Docker", "GitHub Actions", "Coolify", "Git", "PHPUnit"],
     note: "Docker so the app behaves the same on my laptop as on the server. Coolify deploys it to my own VPS.",
   },
+  {
+    name: "3D",
+    key: "3d",
+    items: ["Godot", "GDScript", "Blender"],
+    note: "Used on a private 3D game I direct with AI coding agents. Happy to show it on request.",
+  },
 ];

@@ -71,7 +71,7 @@ export const workCopy = {
   webLead: "No model in these. Each one is built for a bad day, like the internet dropping at the till or a payment callback landing mid-deploy.",
   otherTitle: "Other things I've built",
   noScript: "The simulation on each wall needs JavaScript.",
-  walk: "Every project has a place on this street. Stop at one and watch it work. Most have a bad day you can cause.",
+  walk: "Every project with public code has a place on this street. Stop at one and watch it work. Most have a bad day you can cause.",
   jobTitle: "At my job",
   job: [
     "I built an LMS for student clubs with Next.js and MongoDB. It handles enrolment, attendance, reviews and PDF certificates.",

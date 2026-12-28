@@ -277,3 +277,11 @@ export const otherProjects: Project[] = [
     demo: "https://ramaraihan.is-a.dev/chaBubbleTwitch/",
   },
 ];
+
+/** Client work with nothing public to open, so it has no place on the street. It's only words on the list by the gate. */
+export const clientPrototype = {
+  title: "AI companion for students (client prototype, December 2026)",
+  summary:
+    "Students can vent to an AI companion and join a daily forum built from the topics that come up most. Staff read summaries under pseudonymous IDs instead of raw chats; only emergency messages are shown in full. If the main AI model is busy, a backup model answers. I built the whole app, using AI coding agents.",
+  stack: ["Next.js", "TypeScript", "PostgreSQL", "Drizzle", "Vercel AI SDK", "Claude"],
+};
