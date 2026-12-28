@@ -147,6 +147,21 @@
     text-underline-offset: 0.25em;
   }
 }
+/* Client work with no place to walk to: words only, quieter than the names above it. */
+.work-client {
+  margin-top: 1.2rem;
+  font-size: 0.9375rem;
+  line-height: 1.42;
+}
+.work-client h4 {
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.work .work-client p {
+  margin-top: 0.35rem;
+}
 .work .work-upstream {
   margin-top: 1.9rem;
   font-size: 1.1875rem;

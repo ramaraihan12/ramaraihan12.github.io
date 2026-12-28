@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { barCopy, gateCopy, upstreamCopy, workCopy } from "@/content/copy";
+import { barCopy, gateCopy, stopCopy, upstreamCopy, workCopy } from "@/content/copy";
+import { clientPrototype } from "@/content/projects";
 import { site } from "@/content/site";
 import { groups, projectStops } from "@/content/street";
 import { paint, startHere, stops } from "@/places/paint";
@@ -73,6 +74,13 @@ export function Work() {
       <Names list={groups.web} />
       <h3 className="mid">{workCopy.otherTitle}</h3>
       <Names list={groups.other} />
+      <div className="work-client">
+        <h4>{clientPrototype.title}</h4>
+        <p>{clientPrototype.summary}</p>
+        <p>
+          {stopCopy.stack} {clientPrototype.stack.join(", ")}
+        </p>
+      </div>
       <h3 className="mid">{workCopy.jobTitle}</h3>
       {workCopy.job.map((text) => (
         <p key={text}>{text}</p>
