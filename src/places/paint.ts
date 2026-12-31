@@ -29,6 +29,7 @@ export const stops = [
   "project-clipper",
   "ralaex",
   "chaBubbleTwitch",
+  "paid-downloads",
   "ronda",
 ] as const satisfies readonly PlaceId[];
 
@@ -56,6 +57,7 @@ export const paint: Record<PlaceId, Paint> = {
   "project-clipper": { ground: "#8dc1e8", ink: "#0c2338", accent: "#80110d" },
   ralaex: { ground: "#f7bb9d", ink: "#3b1710", accent: "#81230f" },
   chaBubbleTwitch: { ground: "#80481c", ink: "#fff5e0", accent: "#ffd97a" },
+  "paid-downloads": { ground: "#f3f0e4", ink: "#0f3d33", accent: "#a81f1a" },
   ronda: { ground: "#14382c", ink: "#f7f0d8", accent: "#ffcb45" },
 };
 

@@ -18,6 +18,7 @@ export const views: Record<PlaceId, () => Promise<ViewModule>> = {
   "tiny-triage": () => import("@/places/tiny-triage/view").then((m) => m.view),
   "project-clipper": () => import("@/places/project-clipper/view").then((m) => m.view),
   chaBubbleTwitch: () => import("@/places/chaBubbleTwitch/view").then((m) => m.view),
+  "paid-downloads": () => import("@/places/paid-downloads/view").then((m) => m.view),
   "docs-rag-assistant": () => import("@/places/docs-rag-assistant/view").then((m) => m.view),
   evalgate: () => import("@/places/evalgate/view").then((m) => m.view),
   "pandas-drills": () => import("@/places/pandas-drills/view").then((m) => m.view),

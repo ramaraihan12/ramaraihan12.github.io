@@ -23,4 +23,5 @@ export const sims: Record<PlaceId, () => Promise<Sim>> = {
   "project-clipper": () => import("./project-clipper/sim").then((m) => m.create()),
   ralaex: () => import("./ralaex/sim").then((m) => m.create()),
   chaBubbleTwitch: () => import("./chaBubbleTwitch/sim").then((m) => m.create()),
+  "paid-downloads": () => import("./paid-downloads/sim").then((m) => m.create()),
 };

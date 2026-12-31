@@ -93,7 +93,7 @@ python scripts/world/card.py http://localhost:3000      # the link preview card
 3. The rules in `src/places/<name>/sim.ts`, listed in `src/places/index.ts`.
 4. The building in `scripts/world/places/`, and what moves in `src/places/<name>/view.ts`, listed in `src/world/views.ts`. The top of `scripts/world/bake.py` has the steps.
 
-The build stops if a project is missing from the street. The street is as long as 18 projects need: `RONDA` and `END` in `scripts/world/layout.py`, `END` in `src/world/layout.ts`, `U` and `CELL` in `scripts/world/distant.py` and the list in `src/world/cards.ts` grow with it.
+The build stops if a project is missing from the street. With 19 projects the street is full: the last one, an open stall, took the plot beside the watch post. A 20th needs a longer street, so all of these have to grow: `RONDA` and `END` in `scripts/world/layout.py`, `END` in `src/world/layout.ts`, the 18 houses that block light in `context()` in `scripts/world/bake.py`, `U` and `CELL` in `scripts/world/distant.py`, and the 20 (19 projects and the watch post) in `src/world/cards.ts` and in `uK[20]` in `src/world/shaders.ts`.
 
 ## Update the notes
 

@@ -614,7 +614,8 @@ export function createWorld(o: WorldOptions): World {
     const k = P.map((q, j) => [Math.abs(q.y - ends[0][1]) + (q.x * p.side < 0 ? 3 : 0), j]).sort((a, b) => a[0] - b[0])[0][1];
     if (sign && Math.abs(ends[1][1] - P[k].y) < Math.abs(ends[0][1] - P[k].y)) ends.reverse();
     wires.sag([P[k].x, P[k].y, 6.35], ends[0], sign ? 0.12 : 0.28, 0.011, 9);
-    if (i % 3 === 0) wires.sag([P[k].x, P[k].y, 5.8], ends[1], sign ? 0.12 : 0.4, 0.009, 9);
+    // a second one for every third house, but not through a paper roof
+    if (i % 3 === 0 && PROJECTS[i] !== "paid-downloads") wires.sag([P[k].x, P[k].y, 5.8], ends[1], sign ? 0.12 : 0.4, 0.009, 9);
   }
 
   // ------------------------------------------------------------------ camera

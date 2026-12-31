@@ -231,6 +231,22 @@ export const webProjects: Project[] = [
     demo: "https://github.com/ramaraihan12/pg-backup/releases/tag/v0.1.1",
     demoLabel: "Download",
   },
+  {
+    name: "paid-downloads",
+    summary:
+      "A small shop for digital downloads. You pick a currency, pay, and get the file through a link that stops working after 60 seconds. Only a signed webhook can mark an order as paid, and the same event sent twice counts once. Payments run against a built-in test provider, so no real money moves.",
+    flow: ["pick a currency", "test payment", "signed webhook", "order paid", "60-second link"],
+    stack: ["Next.js 16", "TypeScript", "PostgreSQL", "Drizzle", "S3-compatible storage", "Playwright"],
+    href: repo("paid-downloads"),
+    demo: "https://feint-and-margin.vercel.app",
+    demoNote: "Nothing is charged. You approve or decline the payment with a button.",
+    image: shot(
+      "paid-downloads",
+      "The shop, Feint & Margin: sheets of ruled paper on a green cutting mat, with prices in dollars and a switch for euros and yen.",
+      1280,
+      800,
+    ),
+  },
 ];
 
 export const otherProjects: Project[] = [
