@@ -17,6 +17,7 @@ import * as invoice from "./invoice-flow/sim";
 import * as triage from "./issue-triage-action/sim";
 import * as gateway from "./llm-gateway/sim";
 import * as local from "./local-ai-coding-setup/sim";
+import * as paid from "./paid-downloads/sim";
 import * as drills from "./pandas-drills/sim";
 import * as backup from "./pg-backup/sim";
 import * as clipper from "./project-clipper/sim";
@@ -75,7 +76,8 @@ function always(sim: Sim) {
   assert.ok(actions.length >= 1 && actions.length <= 4, `${actions.length} actions`);
   assert.equal(new Set(actions.map((a) => a.id)).size, actions.length, "action ids repeat");
   const kinds = actions.map((a) => a.kind);
-  assert.ok(kinds.lastIndexOf("break") < Math.max(1, kinds.filter((k) => k === "break").length), "break comes first");
+  // paid-downloads starts with "buy": before that there is nothing to break.
+  assert.ok(actions[0].id === "buy" || kinds.lastIndexOf("break") < Math.max(1, kinds.filter((k) => k === "break").length), "break comes first");
   actions.forEach((a) => plain(a.label, 40));
   plain(sim.status(), 170);
   const readouts = sim.readouts();
@@ -491,6 +493,85 @@ const checks: Record<string, () => void> = {
     }, 100);
   },
 
+  "paid-downloads"() {
+    let last: { order: paid.State["order"]; price?: string; paid?: boolean } = { order: null };
+    play(paid.create, (s, sim) => {
+      const price = (paper: number) => paid.PAPERS[paper].prices[s.currency];
+      assert.equal(s.price, price(s.paper), "the board shows another price");
+      assert.deepEqual(sim.actions().map((a) => a.id), ["buy", s.link && !s.link.open ? "renew" : "skip", "paper", "currency"]);
+      if (s.link) {
+        assert.ok(s.order?.paid, "a link without a paid order");
+        assert.ok(Number.isInteger(s.link.left) && s.link.left >= 0 && s.link.left <= 60, `${s.link.left} s left`);
+        assert.equal(s.link.open, s.link.left > 0);
+      }
+      if (s.event) assert.equal(s.order?.paid, false, "paid before the webhook arrived");
+      if (s.copy) assert.equal(s.copy.paper, s.order?.paper, "a copy of another paper");
+      if (s.order && s.order === last.order) {
+        assert.equal(s.order.price, last.price, "the price of an order changed");
+        assert.ok(s.order.paid || !last.paid, "a paid order went back to unpaid");
+      }
+      last = { order: s.order, price: s.order?.price, paid: s.order?.paid };
+    }, 200);
+
+    assert.deepEqual(paid.PAPERS.map((p) => [p.name, p.prices.USD, p.prices.EUR, p.prices.JPY]), [
+      ["Isometric grid", "$4.00", "€3.80", "¥600"],
+      ["Hexagon grid", "$4.00", "€3.80", "¥600"],
+      ["Millimetre paper", "$3.00", "€2.80", "¥450"],
+      ["Log-log graph", "$5.00", "€4.70", "¥750"],
+      ["Music staff", "$3.00", "€2.80", "¥450"],
+      ["Dot grid", "$3.00", "€2.80", "¥450"],
+    ]);
+
+    const sim = paid.create();
+    const s = sim.state;
+    const link = () => sim.state.link;
+    press(sim, "paper");
+    assert.equal(s.flip.p, 1, "the same price doesn't flip");
+    press(sim, "currency");
+    assert.deepEqual([s.was, s.price, s.flip.p], ["$4.00", "€3.80", 0]);
+    press(sim, "buy");
+    assert.ok(!can(sim, "buy") && !can(sim, "skip"), "one order at a time");
+    press(sim, "currency");
+    run(sim, 2.1);
+    assert.ok(s.event?.at === "stall" && !s.order?.paid && !link(), "not paid while the webhook is on its way");
+    run(sim, 0.2);
+    assert.ok(s.order?.paid && !s.event && !link());
+    run(sim, 1);
+    assert.ok(link()?.open && !can(sim, "skip"), "nothing to skip before the file is out");
+    settle(sim);
+    assert.deepEqual([s.copy?.at, s.copy?.paper, s.order?.price, s.price], ["out", 1, "€3.80", "¥600"], "the order keeps its price");
+
+    // Left alone, the link runs out by itself, 60 seconds after it opened at 3.1.
+    const order = s.order;
+    run(sim, 63 - s.t);
+    assert.deepEqual(link(), { left: 1, open: true });
+    run(sim, 0.2);
+    assert.deepEqual(link(), { left: 0, open: false });
+    assert.match(sim.status(), /stopped working/);
+
+    const copy = s.copy?.id;
+    press(sim, "renew");
+    assert.deepEqual(link(), { left: 60, open: true });
+    assert.ok(s.order === order && s.copy?.id !== copy && s.copy?.paper === 1, "a new link and copy for the same order");
+    settle(sim);
+    press(sim, "skip");
+    assert.ok(!can(sim, "skip"));
+    run(sim, 1.3);
+    assert.deepEqual(link(), { left: 0, open: false });
+
+    // A purchase in the middle of a skip: what was left of the old link must not eat the new one.
+    press(sim, "renew");
+    settle(sim);
+    press(sim, "skip");
+    run(sim, 0.5);
+    press(sim, "buy");
+    assert.equal(link(), null, "the old link is gone");
+    run(sim, 1);
+    assert.match(sim.status(), /on its way/, "the old link still talks");
+    run(sim, 4.2);
+    assert.deepEqual(link(), { left: 58, open: true });
+  },
+
   chaBubbleTwitch() {
     play(bubble.create, (s) => {
       assert.ok(s.bubbles.filter((b) => b.at === "screen").length <= 5);
@@ -501,7 +582,7 @@ const checks: Record<string, () => void> = {
 const creates: Record<string, () => Sim> = {
   antre: antre.create, chaBubbleTwitch: bubble.create, "docs-rag-assistant": docs.create, evalgate: evalgate.create,
   "invoice-flow": invoice.create, "issue-triage-action": triage.create, "llm-gateway": gateway.create,
-  "local-ai-coding-setup": local.create, "pandas-drills": drills.create, "pg-backup": backup.create,
+  "local-ai-coding-setup": local.create, "paid-downloads": paid.create, "pandas-drills": drills.create, "pg-backup": backup.create,
   "project-clipper": clipper.create, ralaex: ralaex.create, "research-agent": research.create,
   "shop-support-bot": support.create, "text-to-sql-chat": sql.create, "tiny-triage": tiny.create, "webhook-inbox": inbox.create,
 };
