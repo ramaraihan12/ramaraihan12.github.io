@@ -75,9 +75,9 @@ function always(sim: Sim) {
   const actions = sim.actions();
   assert.ok(actions.length >= 1 && actions.length <= 4, `${actions.length} actions`);
   assert.equal(new Set(actions.map((a) => a.id)).size, actions.length, "action ids repeat");
-  const kinds = actions.map((a) => a.kind);
-  // paid-downloads starts with "buy": before that there is nothing to break.
-  assert.ok(actions[0].id === "buy" || kinds.lastIndexOf("break") < Math.max(1, kinds.filter((k) => k === "break").length), "break comes first");
+  // paid-downloads starts with "buy", because before that there is nothing to break. Then the same rule.
+  const kinds = actions.slice(actions[0].id === "buy" ? 1 : 0).map((a) => a.kind);
+  assert.ok(kinds.lastIndexOf("break") < Math.max(1, kinds.filter((k) => k === "break").length), "break comes first");
   actions.forEach((a) => plain(a.label, 40));
   plain(sim.status(), 170);
   const readouts = sim.readouts();
@@ -567,6 +567,7 @@ const checks: Record<string, () => void> = {
     press(sim, "buy");
     assert.equal(link(), null, "the old link is gone");
     run(sim, 1);
+    assert.equal(link(), null, "the old link came back");
     assert.match(sim.status(), /on its way/, "the old link still talks");
     run(sim, 4.2);
     assert.deepEqual(link(), { left: 58, open: true });
