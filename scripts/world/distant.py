@@ -23,10 +23,10 @@ PLACES = [*layout.STOPS, "ronda"]
 BACK, FAR = 20.0, 80.0
 PHONE_GATE = [-0.2, -11.6, 1.35]
 # pixels for something one metre wide and one metre away. On a phone the first two are all there is at the gate, so they're sharper.
-U = [1900, 1900] + [1000] * 17
+U = [1900, 1900] + [1000] * 18
 SMALL = 0.72  # a phone's picture, next to this
 OVER = 3
-CELL = [18, 18] + [9] * 17  # of the relief, in pixels
+CELL = [18, 18] + [9] * 18  # of the relief, in pixels
 
 PATCH = """(()=>{const P=WebGL2RenderingContext.prototype,s=P.shaderSource,c=P.clear;
 P.shaderSource=function(o,x){
@@ -55,7 +55,7 @@ async def shoot(url):
     async with async_playwright() as pw:
         b = await pw.chromium.launch(channel="chromium", args=["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"])
         for i, n in enumerate(PLACES):
-            side, y = layout.plot(i)
+            side, y = layout.plot(layout.RONDA if n == "ronda" else i)
             eye = PHONE_GATE if i < 2 else [0, y - BACK, 1.6]
             near = y - eye[1]
             # as wide as what shows past the house before it, and all of the watch post at the end

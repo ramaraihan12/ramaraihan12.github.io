@@ -115,7 +115,7 @@ def make(name):
 def context(i, own):
     """the rest of the street, as boxes, so light is blocked and bounced about right"""
     B = []
-    for j in range(18):
+    for j in range(18):  # the houses. The stall after them is open and low, so it blocks nothing
         if j == i:
             continue
         s, y = layout.plot(j)

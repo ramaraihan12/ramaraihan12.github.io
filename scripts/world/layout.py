@@ -21,12 +21,13 @@ STOPS = [
     "project-clipper",
     "ralaex",
     "chaBubbleTwitch",
+    "paid-downloads",
 ]
 W = 8.4
 Y0 = 3.4
 
 
-RONDA = 18  # the watch post takes the next plot on the left, at the head of the street
+RONDA = 18  # the watch post begins level with the last plot on the left, where paid-downloads stands, and is at the head of the street
 
 
 def plot(i):

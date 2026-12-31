@@ -39,6 +39,7 @@ const signs: Record<string, [sign: string, line: string]> = {
   "project-clipper": ["project- clipper", "Turns a long video into vertical clips"],
   ralaex: ["ralaex", "The finance app my wife and I log our spending in"],
   chaBubbleTwitch: ["chaBubble Twitch", "Twitch chat as wooden speech bubbles"],
+  "paid-downloads": ["paid- downloads", "Pay for a file, get a link that lasts 60 seconds"],
 };
 
 const all = [...aiProjects, ...webProjects, ...otherProjects];
