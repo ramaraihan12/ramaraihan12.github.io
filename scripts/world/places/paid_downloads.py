@@ -19,11 +19,10 @@ lib.MAT.update(
     pdBack=("#8a6038", "#70492a", 4, 0, 0, 0.3, 0.05),
 )
 C, HW, F = 3.10, 1.28, 0.46  # the middle, half the width, the front of the counter
-PU, PW, PH = 3.74, 0.44, 0.616  # where a paid sheet is worked on, and how large it is there
+PU, PW = 3.74, 0.44  # where a paid sheet is worked on, and how wide it is there
 ZF, ZB, DB = 0.98, 1.24, -0.14  # the cutting mat: its front edge, its back edge
 SL = 2.58  # left of here the counter is flat, for the payment box
 LINE = 2.16  # the line the sheets hang on
-SHEET = (0.50, 0.70)
 SHEETS = (0.52, 1.04, 1.56, 4.64, 5.16, 5.68)
 INK, GRID = (226, 240, 232), (74, 156, 132)
 

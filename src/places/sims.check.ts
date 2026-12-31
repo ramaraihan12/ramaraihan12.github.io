@@ -570,6 +570,11 @@ const checks: Record<string, () => void> = {
     assert.match(sim.status(), /on its way/, "the old link still talks");
     run(sim, 4.2);
     assert.deepEqual(link(), { left: 58, open: true });
+
+    // A tap on the fourth sheet walks past the third in the same moment: the board flips once.
+    const tapped = paid.create();
+    for (let i = 0; i < 3; i++) press(tapped, "paper");
+    assert.deepEqual([tapped.state.was, tapped.state.price, tapped.state.flip.p], ["$4.00", "$5.00", 0]);
   },
 
   chaBubbleTwitch() {

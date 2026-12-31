@@ -35,7 +35,7 @@ const turn = (a: Pose, b: Pose, k: number): Pose => {
 // ---- how a sheet becomes a plane: corners in, sides in, a keel down the middle. Each piece knows which folds move it.
 type Fold = { n: XY; d: number };
 type Piece = { q: XY[]; f1: boolean; f2: boolean; wing: boolean; s: number };
-const KEEL = 0.065,
+const KEEL = 0.026,
   fold = (deg: number): Fold => {
     const n: XY = [Math.cos(deg), Math.sin(deg)];
     return { n, d: (n[1] * H) / 2 };
@@ -194,14 +194,22 @@ export const view: ViewModule = {
             x.translate(CW / 2, CH * 0.78);
             x.rotate(-0.16);
             x.fillStyle = "#c81f18";
-            x.fillRect(-112, -46, 224, 92);
+            x.fillRect(-117, -44, 221, 88);
             x.strokeStyle = "#fbf9f0";
             x.lineWidth = 5;
-            x.strokeRect(-103, -37, 206, 74);
+            x.strokeRect(-109, -36, 205, 72);
             x.fillStyle = "#fbf9f0";
             x.textAlign = "center";
-            x.font = `900 66px ${signFont()}`;
-            x.fillText("PAID", 0, 23);
+            x.font = `900 58px ${signFont()}`;
+            // spaced out from the middle, so the plane's keel falls between two letters
+            for (const [side, two] of [[-1, "AP"], [1, "ID"]] as [number, string][]) {
+              let X = 9;
+              for (const ch of two) {
+                const w = x.measureText(ch).width;
+                x.fillText(ch, side * (X + w / 2), 20);
+                X += w + 14;
+              }
+            }
           }
           x.restore();
         }
@@ -575,16 +583,16 @@ export const view: ViewModule = {
     ]);
 
     // ---- what the view remembers between frames
-    let phase = "",
-      order = -1,
-      stamped = 0, // seconds since the stamp came down on this order
+    let phase: string | null = null, // null until the first look
+      stamped: State["order"] = null, // the last order the stamp came down on
+      working = false, // she's busy with a copy on the mat
       hold = 0, // how far the stamp is in her hand
       inHand = false,
       shut = 0, // the shutter: 0 open, 1 down
       fall = 0,
       glowOut = 0,
-      seen = false,
-      flown = -1,
+      waited: State["copy"] = null, // the copy as long as it wasn't out yet
+      flown: State["copy"] = null,
       B = 0,
       dark = false,
       sparks = 0,
@@ -595,6 +603,8 @@ export const view: ViewModule = {
       bright = lamps.map(() => 0);
     const seat = (o: V3) => stamp.set([0, 1, 0, ...V.mul(desk.y, -1), ...Zs], o);
     const back = () => {
+      working = letter = false;
+      keeper.reach(null, "L", 1.6);
       keeper.do([
         { to: held(home), side: "R", look: home, pace: 1.5, hold: 0.05, then: () => (inHand = false) },
         { to: null, side: "R", look: null },
@@ -605,8 +615,7 @@ export const view: ViewModule = {
       step(dt, t) {
         n = 0;
         const s = st(),
-          pw = c.power(),
-          A = c.light() > 0.5 && pw.on ? 1 : 0;
+          pw = c.power();
         if (pw.on === dark) {
           dark = !pw.on;
           if (dark && pw.since < 1 && keeper.idle)
@@ -616,7 +625,7 @@ export const view: ViewModule = {
             ]);
         }
         B += ((pw.on || pw.since < 1.1 ? 0 : 1) - B) * Math.min(1, dt * 1.8);
-        lit = A;
+        lit = pw.on ? 1 : 0;
         if (B > 0.05) c.sprites.put(flame, 0.36, WARM, 0.8 * B);
         if (!s) return;
         const calm = c.reduced,
@@ -689,13 +698,20 @@ export const view: ViewModule = {
         }
 
         // ---- the order: what she does, and when
-        const at = copy ? `${copy.id}${copy.at}` : "";
+        const at = copy ? `${copy.id}${copy.at}` : "",
+          first = phase === null,
+          open = !!s.link?.open,
+          goal = open || copy?.at === "slot" ? 0 : 1;
+        if (first) shut = goal;
+        if (copy?.at !== "out") waited = copy;
+        // also when the page hid her while the copy went on without her
+        if (working && copy?.at !== "mat") back();
         if (at !== phase) {
-          const first = !seen;
           phase = at;
           if (copy?.at === "mat" && !calm) {
             // a new order: her eyes go with the sheet, one hand gets ready to receive it
-            inHand = false;
+            inHand = letter = false;
+            working = true;
             keeper.do([
               { to: null, side: "L", look: hung[copy.paper], hold: 0.12 },
               { to: pat(-0.13, 0.14), side: "L", look: () => moving, pace: 1.3, hold: 0.05, then: () => c.sound.play("plug") },
@@ -704,38 +720,29 @@ export const view: ViewModule = {
               { to: held(V.add(MARK, V.mul(Zs, 0.13))), side: "R", look: box, pace: 1.7, hold: 1.2 },
             ]);
           }
-          if (copy?.at === "slot" && !calm && !first) {
-            keeper.reach(null, "L", 1.6);
-            back();
-          }
           // somebody who comes back later doesn't see an old sheet fly off
-          if (copy?.at === "out" && first && copy.p >= 1) flown = copy.id;
+          if (first && !calm && copy?.at === "out" && copy.p >= 1) flown = copy;
         }
-        seen = true;
-        if (s.order && s.order.id !== order) {
-          order = s.order.id;
-          stamped = s.order.paid ? 9 : 0;
-        }
-        if (s.event && s.event.p > 0.72 && !calm && inHand && !letter) {
+        if (s.event && s.event.p > 0.5 && !calm && inHand && !letter) {
           letter = true;
           keeper.do([{ to: held(MARK), side: "R", look: MARK, pace: 3, hold: 0.22 }]);
         }
-        if (!s.event && copy?.at !== "mat") letter = false;
-        if (s.order?.paid) {
-          if (!stamped) {
+        // the stamp stands on its pad, or is in her hand
+        hold = clamp(hold + (inHand ? dt * 8 : -dt * 8));
+        const foot = V.sub(keeper.hand("R"), V.mul(Zs, grip[2])),
+          paid = !!s.order?.paid;
+        // PAID is there from the moment the stamp touches the sheet, and at the latest when the sheet leaves the mat
+        if (paid && s.order !== stamped && (first || calm || copy?.at !== "mat" || (inHand && V.len(V.sub(foot, MARK)) < 0.05))) {
+          stamped = s.order;
+          if (!first && copy && copy.at !== "out") {
             c.sound.play("breaker");
             sparks = 0.4;
           }
-          stamped += dt;
         }
-        // the stamp stands on its pad, or is in her hand
-        hold = clamp(hold + (inHand ? dt * 8 : -dt * 8));
-        const foot = V.sub(keeper.hand("R"), V.mul(Zs, grip[2]));
         seat(inHand || hold > 0 ? V.mix(home, foot, inHand ? 1 : ease(hold)) : home);
 
         // ---- the copy
-        const paid = !!s.order?.paid;
-        if (copy && copy.id !== flown) {
+        if (copy && copy !== flown) {
           const p = copy.p;
           if (copy.at === "mat") {
             const from = hung[copy.paper],
@@ -752,14 +759,14 @@ export const view: ViewModule = {
               if (!calm) c.sprites.put(P.o, 0.75, WARM, 0.16 * Math.sin(Math.PI * e));
             } else {
               // flat but for its foot corner, until the hand has been over it
-              through(MAT, copy.paper, paid, false, 0.3);
+              through(MAT, copy.paper, paid && s.order === stamped, false, 0.3);
             }
-          } else if (copy.at === "slot") through(mix(MAT, OUT, calm ? 1 : ease(p)), copy.paper, paid, copy.p >= 1 && copy.from === "slot", 0.25);
-          else if (copy.at === "out") {
-            const fresh = !s.order || copy.from === "slot";
-            through(mix(OUT, END, calm ? 1 : 1 - (1 - p) ** 2.2), copy.paper, true, fresh, 0.3 + glowOut * 0.3);
+          } else if (copy.at === "slot") through(mix(MAT, OUT, calm ? 1 : ease(p)), copy.paper, paid, false, 0.25);
+          else {
+            // the one just sold comes from the mat, one for a new link from inside the counter
+            through(mix(OUT, END, calm ? 1 : 1 - (1 - p) ** 2.2), copy.paper, true, copy !== waited, 0.3 + glowOut * 0.3);
             if (p >= 1 && !calm) {
-              flown = copy.id;
+              flown = copy;
               planes.push({ paper: copy.paper, t: 0 });
               c.sound.play("arrive");
             }
@@ -774,7 +781,7 @@ export const view: ViewModule = {
 
         // ---- the payment box and its lamp, and the signed envelope
         const waiting = !!s.order && !s.order.paid,
-          tone: V3 = paid && s.order ? [0.15, 1, 0.35] : [1, 0.62, 0.08],
+          tone: V3 = paid ? [0.15, 1, 0.35] : [1, 0.62, 0.08],
           e = waiting ? (calm ? 3 : 2.4 + 1.6 * Math.sin(t * 11)) : paid ? 2.6 : 0.12;
         S.box([box[0], box[1], box[2] + 0.034], [0.05, 0.05, 0.04], tone, e);
         if (waiting || paid) c.sprites.put([box[0] + 0.03, box[1], box[2] + 0.035], 0.26, tone, 0.12 * e);
@@ -800,8 +807,7 @@ export const view: ViewModule = {
           }
 
         // ---- the mouth: twelve lamps, five seconds each, and the shutter
-        const open = !!s.link?.open,
-          left = open ? Math.ceil(s.link!.left / 5) : 0;
+        const left = open ? Math.ceil(s.link!.left / 5) : 0;
         lamps.forEach((p, i) => {
           const goal = i < left ? 1 : 0;
           bright[i] += (goal - bright[i]) * (calm ? 1 : Math.min(1, dt * (goal ? 9 - i * 0.45 : 14)));
@@ -812,7 +818,6 @@ export const view: ViewModule = {
           if (k > 0.03) c.sprites.put([p[0] + 0.03, p[1], p[2]], 0.15, col, 0.7 * k);
         });
         glowOut += ((open ? 1 : 0) - glowOut) * (calm ? 1 : Math.min(1, dt * 6));
-        const goal = open || copy?.at === "slot" ? 0 : 1;
         if (goal) {
           // it drops, and bounces once
           if (shut < 1 || fall) {

@@ -43,7 +43,8 @@ export const create = (seed = 1) =>
     function reprice(s: State) {
       const price = PAPERS[s.paper].prices[s.currency];
       if (price === s.price) return;
-      s.was = s.price;
+      // several changes in one moment are one flip of the board
+      if (s.flip.p > 0) s.was = s.price;
       s.price = price;
       k.run(s.flip, 0.5);
     }
